@@ -1,0 +1,93 @@
+appId: com.pixel.browser
+productName: Pixel
+copyright: Copyright © 2026 Pixel Browser contributors
+
+directories:
+  buildResources: build
+  output: release
+
+files:
+  - dist/renderer/**/*
+  - electron/**/*
+  - package.json
+  - LICENSE
+  - THIRD_PARTY_NOTICES.md
+
+asar: true
+npmRebuild: false
+
+extraResources:
+  - from: build/icon.png
+    to: icon.png
+
+protocols:
+  - name: Web Page
+    schemes:
+      - http
+      - https
+
+publish:
+  provider: github
+  owner: Obi420-og
+  repo: Pixel-Browser
+
+mac:
+  category: public.app-category.productivity
+  icon: build/icon.icns
+  # Community builds are ad-hoc signed (not notarized). For distribution, replace
+  # `identity: "-"` with your Developer ID and add notarization credentials; you
+  # should also enable `hardenedRuntime` and ship the matching entitlements.
+  identity: "-"
+  hardenedRuntime: false
+  darkModeSupport: true
+  target:
+    - target: dmg
+      arch:
+        - x64
+        - arm64
+    - target: zip
+      arch:
+        - x64
+        - arm64
+  artifactName: Pixel-${version}-mac-${arch}.${ext}
+  extendInfo:
+    NSCameraUsageDescription: Pixel lets websites you choose use your camera for streaming and calls.
+    NSMicrophoneUsageDescription: Pixel lets websites you choose use your microphone for streaming and calls.
+    NSScreenCaptureUsageDescription: Pixel lets you share a screen or window with the website you choose.
+
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: zip
+      arch:
+        - x64
+  artifactName: Pixel-${version}-win-${arch}.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Pixel
+  uninstallDisplayName: Pixel
+
+linux:
+  icon: build/icons
+  category: Network
+  executableName: pixel
+  syncDesktopName: true
+  synopsis: A free, streamer-friendly browser with a built-in stream studio
+  description: Pixel is a free, open-source desktop browser built for streamers. It adds a built-in stream studio, OBS browser-source overlays, a clean Stage window, tab splitting and a local privacy shield.
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: tar.gz
+      arch:
+        - x64
+  artifactName: Pixel-${version}-linux-${arch}.${ext}

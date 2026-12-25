@@ -1,0 +1,44 @@
+# Changelog
+
+## 0.2.0 — 2026-12-25
+
+Three updates, plus built-in updates for the installed app.
+
+### Update 1 — Accounts and the chat dock
+
+- Added **Settings → Accounts**, a sign-in hub for Twitch, YouTube, Kick, Google, Discord, X and TikTok.
+- Session cookies are now flushed after cookie changes and during a graceful quit, so site logins survive restarts and update reinstalls.
+- Added a **Chat** dock for Twitch. It shares the browser session, so signing in once works across tabs, Accounts and the dock.
+- Reading Twitch chat works signed out; sending messages uses the Twitch login.
+- Added the **Sign out of all sites** action for clearing cookies, site storage and cache without deleting history, bookmarks, settings or Studio state.
+- Right-side panels now switch between Studio and Chat; the toolbar and menu expose both.
+
+### Update 2 — Command palette
+
+- Added `Ctrl/⌘ K` command palette with actions, open tabs, history and bookmark results.
+- Typing a URL or search phrase adds an "Open" or "Search" result that uses the current search engine.
+- Full keyboard navigation: arrows, Page Up/Down, Home/End, Tab, Enter, Escape.
+- Actions include Studio, chat dock, Stage, Accounts, downloads, split view, settings and update checks.
+- Escape returns focus to the page or the active new-tab search.
+
+### Update 3 — Alert Studio 2.0
+
+- Added built-in alert sounds: Off, Chime, Pop and Riser, with a Preview button in Studio.
+- Added Follow, Sub, Raid and Gift alert presets.
+- Alerts now queue instead of overwriting each other; queued alerts play one at a time.
+- Added a recent-alerts feed for the current session, recording both Studio tests and local API triggers.
+- The alert API accepts a `sound` field and the overlay page synthesizes sound locally.
+
+### Updates and distribution
+
+- Added electron-updater support with GitHub Releases as the update feed.
+- Windows NSIS installers and Linux AppImages can download and install updates in-app.
+- macOS builds show an update notice and download the matching DMG for a manual drag-install; in-place Mac updates remain off until builds are Developer ID signed and notarized.
+- The release workflow now publishes releases instead of drafts and uploads the update metadata (`latest*.yml`) and blockmaps.
+- Added **Check for updates** to the in-app menu, Help/app menu, command palette and **Settings → About → Updates**.
+
+### Other
+
+- Updated README, screenshots, shortcuts, privacy notes and limitations.
+- New Accounts quick link on the new tab and Accounts entry in the app menu.
+- Alerts and site sign-ins stay local. No Pixel account, analytics or paid tiers.

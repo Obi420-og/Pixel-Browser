@@ -1,0 +1,311 @@
+# Pixel
+
+**Browse like a creator.**
+
+Pixel is a free, open-source desktop browser built for people who stream. It is a real, everyday Chromium browser — tabs, search, history, bookmarks, downloads, split view — with a built-in stream studio, OBS-ready overlays, a clean capture window, a docked chat, and your streaming accounts signed in and remembered.
+
+No Pixel account. No telemetry. No paid tiers. Just MIT-licensed code and a very good time.
+
+![Pixel new tab page](docs/screenshots/new-tab.png)
+
+## What's new in 0.2.0
+
+Three big updates, plus automatic updates:
+
+- **Update 1 — Accounts & chat dock.** Sign in once to Twitch, YouTube, Kick, Google, Discord, X or TikTok. Pixel keeps those sessions local and restores them after a restart. A new docked Twitch chat uses the same Twitch login, and right-side panels switch between Studio and Chat.
+- **Update 2 — Command palette.** Press `Ctrl/⌘ K` to jump to any tab, run a browser or Studio action, pull up history/bookmark entries, or type a URL/search without leaving the keyboard.
+- **Update 3 — Alert Studio 2.0.** Alerts now have optional built-in sounds, queue instead of cutting each other off, include quick Follow/Sub/Raid/Gift presets, and show a recent-alerts feed for the current session.
+- **Updates that come to you.** Packaged builds check GitHub Releases for newer releases. Windows installers and Linux AppImages can update in place; macOS test builds download the latest DMG for a drag-install because they are not yet Developer ID signed. The first 0.2.0 build is a manual install; later ones use the built-in updater.
+
+## Why Pixel?
+
+Most streamers juggle a browser, a chat window, a timer site, an alert tester and a capture window that accidentally shows their tabs on stream. Pixel puts the boring parts in one place:
+
+- **A browser you can live in** — tabs, split view, session restore, find in page, downloads, history, bookmarks and address-bar suggestions.
+- **Studio** — a stream timer, follower goal, now playing card, alert sounds/queue/presets and OBS browser-source URLs, all in one sidebar.
+- **Accounts & sign-ins** — a local sign-in hub for the platforms you actually use. Sessions are stored in Pixel's profile and persist across restarts.
+- **Chat dock** — keep Twitch chat beside your tabs. Reading works without an account; sign in once to send messages and Pixel remembers you.
+- **Command palette** — search tabs, history, bookmarks and actions from one keyboard-driven bar.
+- **Stage** — pops the active page into a frameless, OBS-friendly window titled `Pixel Stage`. Capture it in OBS and show *only* the page, never your browser tabs.
+- **Privacy Shield** — blocks ads and trackers with Ghostery's open-source, uBlock-compatible engine.
+- **Free by design** — no Pixel account, no subscription, no feature gates. The code is MIT licensed.
+
+## Screenshots
+
+### Studio
+
+Set the timer, goal, now playing and alerts from one place. Overlays update instantly while Pixel is running.
+
+![Pixel Studio](docs/screenshots/studio.png)
+
+### Alert Studio 2.0
+
+Presets, optional sounds, sequential alert queues and a session feed for what just fired.
+
+![Pixel Alerts](docs/screenshots/alerts.png)
+
+### Accounts and sign-ins
+
+Sign in to the platforms you stream with, and stay signed in on this computer.
+
+![Pixel Accounts and sign-ins](docs/screenshots/accounts.png)
+
+### Command palette
+
+Tabs, actions, history and bookmarks, all in one place.
+
+![Pixel command palette](docs/screenshots/command-palette.png)
+
+### OBS overlays
+
+This is the all-in-one overlay source shown on a sample background. In OBS it is transparent. The timer, goal, now playing and alert widgets all come from one local server.
+
+![Pixel OBS overlays](docs/screenshots/obs-overlays.png)
+
+## Download and updates
+
+Built releases live on [GitHub Releases](https://github.com/Obi420-og/Pixel-Browser/releases).
+
+- **Windows:** use the NSIS installer for in-place updates. The portable ZIP is still available as a fallback.
+- **Linux:** use the AppImage for in-place updates. The tar.gz is a portable fallback.
+- **macOS:** download the DMG or ZIP for your chip. Current builds are ad-hoc signed, so macOS testers need to approve the app on first launch. In-app updates download the latest DMG for a drag-install until Pixel is Developer ID signed.
+
+Pixel checks GitHub Releases shortly after launch and every six hours. When an update exists you can download it from the banner or from **Settings → About → Updates**, then choose when to restart. Windows installer and Linux AppImage builds are wired for in-app updates. macOS automatic install requires a signed and notarized build and is not enabled in this release's code path.
+
+The first 0.2.0 install has to be downloaded manually. Testers who install 0.2.0 will receive later releases through the in-app banner instead of needing a new file sent to them.
+
+## Install & run
+
+**Requirements:** Node.js 22 or newer (Node 24 recommended) and pnpm 11.28.5.
+
+```bash
+pnpm install
+pnpm dev
+```
+
+`pnpm dev` starts Vite and launches Electron with hot reload for the UI.
+
+For a production-style local run:
+
+```bash
+pnpm build
+pnpm start
+```
+
+### Build installers
+
+```bash
+pnpm dist:mac    # DMG + ZIP, Apple Silicon and Intel
+pnpm dist:win    # NSIS installer + ZIP
+pnpm dist:linux  # AppImage + tar.gz
+```
+
+Packaged apps land in `release/`. `pnpm dist` builds for the current OS. Update metadata (`latest.yml`, `latest-mac.yml`, `latest-linux.yml`) is generated alongside the installers.
+
+Push a tag such as `v0.2.0` to run the [release workflow](.github/workflows/release.yml). It builds all three platforms on GitHub Actions and publishes the installers and update metadata to a GitHub Release. The release job is what feeds Electron's updater.
+
+> **Signing:** Community macOS builds are ad-hoc signed, not notarized, and Windows/Linux artifacts are unsigned. Expect Gatekeeper / SmartScreen warnings. To ship signed builds, remove `identity: "-"` from [`electron-builder.yml`](electron-builder.yml), enable macOS hardened runtime, provide the relevant Apple/Microsoft signing credentials, and a future build can make macOS auto-updates available. See the workflow for the current build steps.
+
+## Using Pixel
+
+### The basics
+
+- **Search or enter a URL** from the address bar. Pixel uses DuckDuckGo by default; switch to Google, Brave, Startpage or YouTube in Settings.
+- **Open tabs** with the plus button, `Ctrl/⌘ T`, or the address-bar context. Middle-click a link to open it in a background tab. Drag tabs to reorder them; right-click one to pin, mute, duplicate or split it.
+- **Split view** shows the focused page on the left and a second tab on the right. Swap or close it from the banner above the pages.
+- **Stage** opens the active page in a clean window. Press `F11` for full screen; `Esc` leaves full screen.
+- **Studio** opens from the toolbar. Going live starts the overlay timer; the title bar shows a live pill while it runs.
+- **Chat** opens the docked Twitch chat from the toolbar or Studio. Use the right-side Chat button again to close it.
+- **Accounts** is on the new-tab quick links and in Settings. Manage every service from there.
+- **Command palette** opens from the menu or with `Ctrl/⌘ K`.
+- **Downloads** are saved to your normal Downloads folder and listed under the menu → Downloads.
+- **Settings** holds the search engine, startup behavior, accent color, reduce-motion option, Privacy Shield, Accounts and update controls.
+
+### Accounts & sign-ins
+
+Open **Settings → Accounts**, or click **Accounts** on the new tab.
+
+The hub includes Twitch, YouTube, Kick, Google, Discord, X and TikTok. Each service opens its own sign-in page in a tab. After you sign in, Pixel stores that service's session cookies locally, and the session is restored the next time you open Pixel. Cookie changes are flushed shortly after they happen and again when the app quits, so sign-ins do not depend on a perfect shutdown.
+
+- **Twitch** — follows your chat and opens the creator dashboard.
+- **YouTube** — signs in with your Google account for YouTube and YouTube Studio.
+- **Kick, Google, Discord, X, TikTok** — sign-in links and the relevant dashboard/studio pages.
+
+**Sign out everywhere** clears cookies, site storage and cache without touching history, bookmarks, settings or Studio state. Sign-in is provided by each service; Pixel never proxies your password. Pixel keeps the resulting session locally and does not sync it to a Pixel account.
+
+### Chat dock
+
+Click **Chat** in the toolbar, or click **Dock chat** in Studio.
+
+Enter your Twitch channel and press **Load**. Reading Twitch chat works without an account. To send messages, sign in to Twitch — the chat dock shares the same browser session as your tabs, so a Twitch login from the Accounts hub or any tab is used by the dock.
+
+The dock has its own channel field, reload button and open-in-tab button. Twitch may show its cookie/consent controls the first time; those belong to Twitch. The current channel setting is shared with Studio's Twitch chat shortcut.
+
+This first chat dock release is Twitch-only. It can sit beside the Studio panel; opening one replaces the other on the right rather than squeezing both onto the screen.
+
+### Command palette
+
+Press `Ctrl/⌘ K` or choose **Command palette** from the menu.
+
+Start typing to filter open tabs, actions, history and bookmarks. You can also type a URL or search phrase; the last result opens the address or searches with your chosen engine. Use `↑`/`↓` to move, `↵` to run, `Esc` to dismiss, and `Tab`/`Shift Tab` to cycle. Closing the palette with `Esc` returns focus to the page (or the new-tab search when a new tab is focused).
+
+Actions include the Studio, chat dock, Stage, Accounts, history, bookmarks, downloads, split view, settings, update checks and tab tools. History and bookmark results open in a new tab.
+
+### Alert Studio 2.0
+
+The **Alerts** panel in Studio now includes:
+
+- **Presets** — Follow, Sub, Raid and Gift fill in a sensible eyebrow and message.
+- **Alert sound** — Off, Chime, Pop or Riser. Preview auditions the sound in Pixel; the overlay plays it from the Browser Source when the alert appears.
+- **Queueing** — burst alerts are queued and shown one at a time instead of replacing the current alert. The queue holds up to 24 pending alerts.
+- **Recent alerts** — the last six alerts triggered in this session, whether they came from the Test alert button or the local alert API. Recent alerts are session-only and are not synced or persisted.
+
+### OBS quick start
+
+1. Open **Studio** and copy a Browser Source URL. **All-in-one** is the easiest: it combines the timer, goal, now playing and alerts.
+2. In OBS, add a **Browser Source** and paste the URL. Set it to **1920 × 1080** for the bundle.
+3. For full-page captures, highlight the page in Pixel and click **Stage**. In OBS add **Window Capture** and choose **Pixel Stage**. Press `F11` to fill the screen.
+4. Click **Go live** in Studio. Click **Test alert** to preview the alert widget.
+
+| Overlay                | URL                  | Suggested source size |
+| ---------------------- | -------------------- | --------------------- |
+| All-in-one bundle      | `/overlay/bundle`    | 1920 × 1080           |
+| Stream timer           | `/overlay/timer`     | 320 × 170             |
+| Follower goal          | `/overlay/goal`      | 500 × 150             |
+| Now playing            | `/overlay/nowplaying`| 500 × 140             |
+| Alerts                 | `/overlay/alert`     | 1280 × 720            |
+
+The base URL is shown in Studio and under Settings → Streaming. The server binds only to `127.0.0.1`, starting on port `4780` and trying nearby ports if that one is taken. Keep Pixel running while you use the overlays.
+
+The Studio preview is a stylized mirror of the overlay state. The URLs above are the real browser sources; the bundle is transparent behind the widgets. If you load multiple alert-capable overlay sources, each one will play its own sound — use the bundle as your single audio source or mute the extra source.
+
+### Trigger alerts from a bot or script
+
+Studio's **Test alert** button is handy, but you can also trigger the alert overlay locally:
+
+```bash
+curl -X POST http://127.0.0.1:4780/api/alert \
+  -H 'Content-Type: application/json' \
+  -d '{"eyebrow":"RAID INCOMING","message":"The Pixel crew just arrived!","duration":5000,"sound":"chime"}'
+```
+
+`eyebrow`, `message`, `duration` (1.2–15 seconds) and `sound` (`none`, `chime`, `pop`, `riser`) are optional. The request uses the current Studio message/sound when values are omitted. This is intentionally local-only and requires JSON, so a random website cannot trigger it through a simple form post.
+
+## Keyboard shortcuts
+
+| Action                       | macOS             | Windows / Linux       |
+| ---------------------------- | ----------------- | --------------------- |
+| New tab                      | `⌘ T`             | `Ctrl T`              |
+| Focus address bar            | `⌘ L`             | `Ctrl L`              |
+| Command palette              | `⌘ K`             | `Ctrl K`              |
+| Toggle chat dock             | `⌘ ⇧ K`           | `Ctrl Shift K`        |
+| Close tab                    | `⌘ W`             | `Ctrl W`              |
+| Reopen closed tab            | `⌘ ⇧ T`           | `Ctrl Shift T`        |
+| Reload / force reload        | `⌘ R` / `⌘ ⇧ R`   | `Ctrl R` / `Ctrl Shift R` |
+| Back / forward               | `⌘ [` / `⌘ ]`     | `Alt ←` / `Alt →`     |
+| Find in page                 | `⌘ F`             | `Ctrl F`              |
+| Bookmark this page           | `⌘ D`             | `Ctrl D`              |
+| History                      | `⌘ Y`             | `Ctrl H`              |
+| Bookmarks manager            | `⌘ ⇧ O`           | `Ctrl Shift O`        |
+| Downloads                    | `⌘ J`             | `Ctrl J`              |
+| Open Stage                   | `⌘ ⇧ S`           | `Ctrl Shift S`        |
+| Toggle Studio                | `⌘ ⇧ B`           | `Ctrl Shift B`        |
+| Settings                     | `⌘ ,`             | `Ctrl ,`              |
+| Next / previous tab          | `Ctrl Tab` / `Ctrl ⇧ Tab` | `Ctrl Tab` / `Ctrl Shift Tab` |
+| Go to tab 1–8 / last tab     | `⌘ 1`–`⌘ 9`      | `Ctrl 1`–`Ctrl 9`     |
+| Zoom in / out / reset        | `⌘ +` / `⌘ -` / `⌘ 0` | `Ctrl +` / `Ctrl -` / `Ctrl 0` |
+| Toggle full screen           | `Ctrl ⌘ F`        | `F11`                 |
+| Close window                 | `⌘ ⇧ W`           | `Ctrl Shift W`        |
+
+**Stage window:** `F11` enters or leaves full screen (`Ctrl ⌘ F` on macOS), `Esc` leaves full screen, `Ctrl/⌘ W` closes the Stage window and `Ctrl/⌘ R` reloads it.
+
+## Privacy & data
+
+Pixel is local-first.
+
+- **Browser state** (tabs, history, bookmarks, settings, Studio state, download list) is kept in a JSON file inside Electron's user data folder:
+  - macOS: `~/Library/Application Support/Pixel/pixel-state.json`
+  - Windows: `%APPDATA%/Pixel/pixel-state.json`
+  - Linux: `~/.config/Pixel/pixel-state.json`
+- **Sessions and sign-ins** live in the same user data folder under Electron's persistent `persist:pixel` session. Cookie changes are flushed after sign-in activity and on quit. Sign out of all sites from **Settings → Accounts**; conversely, **Settings → Privacy → Clear data** removes cookies, site data, cache, history and the downloads list, while keeping downloaded files on disk.
+- **Privacy Shield** downloads public ads/tracking filter lists on first run and caches the resulting engine locally. It then filters requests on this machine.
+- **Permissions** — camera, microphone, geolocation, notifications, clipboard reads and similar requests show a native site prompt. Screen sharing always opens Pixel's picker. Permission choices reset when you quit Pixel.
+- **Updates** — Pixel asks GitHub Releases for the latest release at launch and every six hours. It sends no usage analytics, crash reports or account identifiers. The update check can also be triggered manually from **Settings → About → Updates** or the menu.
+- **No Pixel account and no telemetry.** Site sign-ins are your sessions with those sites, stored locally on this computer. Pixel does not operate an account system or receive your passwords.
+- **External links** — mailto/tel links are handed to the OS after validation. HTTP(S) URLs passed to Pixel on launch, or by a second instance, open in a new tab. Packaged builds declare themselves as HTTP(S) handlers.
+
+## Project layout
+
+```
+electron/             Electron main process, preloads and browser session
+  main.mjs            Windows, tabs, sessions, menus, downloads, shield, permissions
+  update.mjs          GitHub Releases update checks, download/install state
+  store.mjs           Local JSON state store
+  overlay-server.mjs  Local OBS overlay server + alert API
+  overlays/           Transparent timer/goal/now playing/alert widgets
+  screen-picker.*     Cross-platform screen share picker
+  preload.cjs         Narrow renderer bridge
+  webview-preload.cjs Middle-click → new tab
+src/                  React + TypeScript browser UI
+  App.tsx             Browser state, tabs, split view, menus, Studio wiring
+  components/         New tab, toolbar, tabs, Studio, Chat dock, Accounts, Command palette, Settings, library, updates
+  lib/                Navigation, formatting, update/alert helpers and account definitions
+  styles.css          Midnight theme and responsive UI
+scripts/              Dev launcher, production launcher and icon generator
+build/                App icons (generated by scripts/generate-icons.py)
+docs/screenshots/     README images
+.github/workflows/    CI and multiplatform release packaging
+```
+
+Under the hood:
+
+- **Electron 45 / Chromium 156** render tabs and isolated webviews with sandboxing, context isolation and no Node access in remote pages.
+- **The UI** is React 19 + TypeScript, bundled by Vite.
+- **Ghostery's adblocker engine** handles network filtering, cosmetic filtering and CSP injection.
+- **The overlay server** is a tiny Node HTTP server using server-sent events; the browser sources themselves are plain HTML/CSS/JS.
+- **electron-updater** reads the generated GitHub update metadata, checks the latest release and drives the in-app update controls. Windows and Linux use its platform installers; macOS checks updates and downloads the matching DMG for a manual drag-install until builds are signed.
+
+## Development notes
+
+- `pnpm icons` regenerates `build/icon.png`, `icon.ico`, `icon.icns` and the Linux icon set. It needs Python 3 with Pillow and numpy; `.icns` generation uses macOS `iconutil`.
+- The repo uses pnpm 11's `allowBuilds` setting in `pnpm-workspace.yaml`, allowing Electron's install script and deliberately ignoring an unused `electron-winstaller` script.
+- If the Electron binary didn't download after install, run `pnpm rebuild electron`.
+- The UI dev server is started by `scripts/dev.mjs`; main-process changes need a restart, renderer changes hot reload.
+- No extension API is exposed. Remote pages only get the browser session and Pixel's small webview preload.
+- Update checks read `app-update.yml` from the packaged app. That file and the `latest*.yml` files are generated by electron-builder from the GitHub publish config in [`electron-builder.yml`](electron-builder.yml). In development the updater reports itself as unavailable, which is expected.
+- A tag push runs the release workflow. A published GitHub Release includes the installers, update metadata and blockmaps required by electron-updater. Do not make the release a draft if you want testers' apps to see it.
+
+## Current limits
+
+Pixel is a focused v0.2.0 release, not a Chromium replacement. A few honest notes:
+
+- **No extensions or Chrome Web Store support.**
+- **No built-in password manager or cross-device sync.** Accounts are service sessions stored locally; there is no Pixel cloud account.
+- **DRM-protected media** that requires Widevine may not play; Pixel does not bundle a Widevine CDM.
+- **Some services may reject embedded browser engines** or have sign-in flows that dislike Electron-based browsers. Twitch, YouTube/Google, Kick, Discord, X and TikTok sign-in pages are wired into the Accounts hub; if a provider refuses, use its alternate sign-in route. Sessions that the service stamps with an expiry do persist locally; purely session-scoped cookies follow the site's own rules.
+- **The chat dock is Twitch-only.** Kick/YouTube chat and multi-chat layouts are not in this release. Reading Twitch chat does not require an account; sending messages does.
+- **Now playing and alerts are still local.** Now playing is manual. Alerts can be triggered from Studio or the local API and now queue, sound and show a recent feed, but Pixel is not subscribed to Twitch/YouTube/Kick platform events.
+- **macOS automatic updates need signing.** Current Mac test builds are ad-hoc signed, not notarized, and use a direct DMG download with manual drag-install. Windows NSIS installers and Linux AppImages are set up for in-app updates. Portable ZIP/tar.gz builds are manual.
+- **System audio capture** while screen sharing is only available through Electron's Windows loopback path. Video screen-sharing works on all three platforms; on macOS/Linux the shared stream is video-only.
+- **Builds are unsigned/not notarized** by default. Gatekeeper and SmartScreen will complain until you sign them.
+- **Overlays and Stage need Pixel running.** The overlay server is part of the app, not a cloud service.
+- **Single browser window.** Tabs and split view live in one window.
+
+If you want to take it further, the natural next steps are platform event alerts, Kick/YouTube chat in the dock, a real now-playing connector, extension support via Electron's Chrome extension APIs, and signed/notarized Mac releases that enable fully automatic macOS updates.
+
+## Credits
+
+Pixel stands on the shoulders of open-source work:
+
+- **Electron** and **Chromium** for the browser runtime.
+- **React**, **Vite** and **TypeScript** for the UI toolchain.
+- **Lucide** for the icon set.
+- **Ghostery's adblocker** (`@ghostery/adblocker-electron`) for the privacy shield engine and prebuilt filter lists.
+- **electron-updater** for the update feed and in-app update controls.
+- **Fontsource** for self-hosted **Inter** and **Space Grotesk** (SIL Open Font License).
+
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for license details. The Pixel application code is [MIT licensed](LICENSE).
+
+---
+
+**Free forever.** Built for people who go live.
