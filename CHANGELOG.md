@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 — 2026-12-26
+
+- Fixed the New Tab launch page expanding when a recent page has a long title. The Recent pages card no longer stretches the dashboard, and titles truncate with an ellipsis so the Stream Kit card keeps its width.
+
 ## 0.2.0 — 2026-12-25
 
 Three updates, plus built-in updates for the installed app.

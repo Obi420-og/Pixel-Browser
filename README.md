@@ -8,14 +8,16 @@ No Pixel account. No telemetry. No paid tiers. Just MIT-licensed code and a very
 
 ![Pixel new tab page](docs/screenshots/new-tab.png)
 
-## What's new in 0.2.0
+## What's new in 0.2.1
 
-Three big updates, plus automatic updates:
+**0.2.1 patch:** long recent-page titles no longer stretch the Recent pages card across the dashboard. Titles now truncate cleanly, so the Stream Kit card keeps its width.
+
+Three big updates and automatic updates arrived in 0.2.0:
 
 - **Update 1 — Accounts & chat dock.** Sign in once to Twitch, YouTube, Kick, Google, Discord, X or TikTok. Pixel keeps those sessions local and restores them after a restart. A new docked Twitch chat uses the same Twitch login, and right-side panels switch between Studio and Chat.
 - **Update 2 — Command palette.** Press `Ctrl/⌘ K` to jump to any tab, run a browser or Studio action, pull up history/bookmark entries, or type a URL/search without leaving the keyboard.
 - **Update 3 — Alert Studio 2.0.** Alerts now have optional built-in sounds, queue instead of cutting each other off, include quick Follow/Sub/Raid/Gift presets, and show a recent-alerts feed for the current session.
-- **Updates that come to you.** Packaged builds check GitHub Releases for newer releases. Windows installers and Linux AppImages can update in place; macOS test builds download the latest DMG for a drag-install because they are not yet Developer ID signed. The first 0.2.0 build is a manual install; later ones use the built-in updater.
+- **Updates that come to you.** Packaged builds check GitHub Releases for newer releases. Windows installers and Linux AppImages can update in place; macOS test builds download the latest DMG for a drag-install because they are not yet Developer ID signed. The initial 0.2.0 install was manual; later releases use the built-in updater.
 
 ## Why Pixel?
 
@@ -72,7 +74,7 @@ Built releases live on [GitHub Releases](https://github.com/Obi420-og/Pixel-Brow
 
 Pixel checks GitHub Releases shortly after launch and every six hours. When an update exists you can download it from the banner or from **Settings → About → Updates**, then choose when to restart. Windows installer and Linux AppImage builds are wired for in-app updates. macOS automatic install requires a signed and notarized build and is not enabled in this release's code path.
 
-The first 0.2.0 install has to be downloaded manually. Testers who install 0.2.0 will receive later releases through the in-app banner instead of needing a new file sent to them.
+The initial 0.2.0 install has to be downloaded manually. Testers on 0.2.0 or newer receive later releases through the in-app banner instead of needing a new file sent to them.
 
 ## Install & run
 
@@ -102,7 +104,7 @@ pnpm dist:linux  # AppImage + tar.gz
 
 Packaged apps land in `release/`. `pnpm dist` builds for the current OS. Update metadata (`latest.yml`, `latest-mac.yml`, `latest-linux.yml`) is generated alongside the installers.
 
-Push a tag such as `v0.2.0` to run the [release workflow](.github/workflows/release.yml). It builds all three platforms on GitHub Actions and publishes the installers and update metadata to a GitHub Release. The release job is what feeds Electron's updater.
+Push a tag such as `v0.2.1` to run the [release workflow](.github/workflows/release.yml). It builds all three platforms on GitHub Actions and publishes the installers and update metadata to a GitHub Release. The release job is what feeds Electron's updater.
 
 > **Signing:** Community macOS builds are ad-hoc signed, not notarized, and Windows/Linux artifacts are unsigned. Expect Gatekeeper / SmartScreen warnings. To ship signed builds, remove `identity: "-"` from [`electron-builder.yml`](electron-builder.yml), enable macOS hardened runtime, provide the relevant Apple/Microsoft signing credentials, and a future build can make macOS auto-updates available. See the workflow for the current build steps.
 
@@ -277,7 +279,7 @@ Under the hood:
 
 ## Current limits
 
-Pixel is a focused v0.2.0 release, not a Chromium replacement. A few honest notes:
+Pixel is a focused v0.2.1 release, not a Chromium replacement. A few honest notes:
 
 - **No extensions or Chrome Web Store support.**
 - **No built-in password manager or cross-device sync.** Accounts are service sessions stored locally; there is no Pixel cloud account.
