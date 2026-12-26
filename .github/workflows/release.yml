@@ -17,7 +17,9 @@ jobs:
       matrix:
         include:
           - platform: mac
-            os: macos-latest
+            # macOS 15 Intel is the last GitHub-hosted Intel pool. The Apple
+            # Silicon macos-latest pool has frequent 15-minute queue timeouts.
+            os: macos-15-intel
             command: pnpm exec electron-builder --mac --publish never
           - platform: linux
             os: ubuntu-22.04
