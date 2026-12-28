@@ -158,11 +158,33 @@ function platformUserAgentToken() {
 // Everything else keeps a Chrome-shaped UA for broad site compatibility.
 const GOOGLE_AUTH_HOST_RE = /^accounts\.(?:google\.[a-z.]+|youtube\.com)$/i;
 const EMBEDDED_IDENTITY_DOMAINS = ['facebook.com', 'facebook.net'];
+// DRM services can reject a spoofed Chrome UA even when Widevine and VMP are
+// otherwise healthy. Netflix specifically expects the runtime's native
+// Electron identity for its site and CDN hosts, so keep those on the default
+// Electron UA instead of the site-wide Chrome-shaped one.
+const DRM_IDENTITY_DOMAINS = [
+  'netflix.com',
+  'netflix.net',
+  'nflxext.com',
+  'nflximg.net',
+  'nflxso.net',
+  'nflxvideo.net',
+];
+const DEFAULT_ELECTRON_USER_AGENT = app.userAgentFallback;
 
 function isEmbeddedIdentityHost(hostname) {
   const host = String(hostname || '').toLowerCase();
   if (GOOGLE_AUTH_HOST_RE.test(host)) return true;
   return EMBEDDED_IDENTITY_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`));
+}
+
+function isDrmIdentityHost(hostname) {
+  const host = String(hostname || '').toLowerCase();
+  return DRM_IDENTITY_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`));
+}
+
+function isRuntimeIdentityHost(hostname) {
+  return isEmbeddedIdentityHost(hostname) || isDrmIdentityHost(hostname);
 }
 
 function browserUserAgent() {
@@ -186,8 +208,23 @@ function usesEmbeddedIdentity(rawUrl) {
   }
 }
 
+function usesRuntimeIdentity(rawUrl) {
+  try {
+    return isRuntimeIdentityHost(new URL(rawUrl).hostname);
+  } catch {
+    return false;
+  }
+}
+
 function userAgentForUrl(rawUrl) {
-  return usesEmbeddedIdentity(rawUrl) ? embeddedIdentityUserAgent() : browserUserAgent();
+  try {
+    const host = new URL(rawUrl).hostname;
+    if (isDrmIdentityHost(host)) return DEFAULT_ELECTRON_USER_AGENT;
+    if (isEmbeddedIdentityHost(host)) return embeddedIdentityUserAgent();
+  } catch {
+    // Fall through to the normal browser UA.
+  }
+  return browserUserAgent();
 }
 
 app.userAgentFallback = browserUserAgent();
@@ -379,9 +416,10 @@ function setupSession() {
   pixelSession.setUserAgent(browserUserAgent());
 
   // Keep the wire identity in step with the page identity. Google auth and
-  // Facebook/Meta sign-in pages use Electron's embedded identity while every
-  // other host gets the Chrome-shaped UA. One webRequest listener per session
-  // is the limit; Pixel does not otherwise use this event.
+  // Facebook/Meta sign-in pages use the stripped Electron identity; Netflix
+  // keeps the runtime's native Electron UA for DRM; every other host gets the
+  // Chrome-shaped UA. One webRequest listener per session is the limit;
+  // Pixel does not otherwise use this event.
   pixelSession.webRequest.onBeforeSendHeaders((details, callback) => {
     const next = userAgentForUrl(details.url);
     const headers = details.requestHeaders;
@@ -543,6 +581,20 @@ function broadcastDownloads() {
 // Privacy shield (Ghostery / uBlock-compatible filter engine)
 // ---------------------------------------------------------------------------
 
+// Some streaming players break when uBlock-style scriptlets instrument their
+// page JavaScript. Netflix's ad-tier scriptlets currently cause its React app
+// to recurse until it throws NSES-UHX. Keep network tracker blocking, but skip
+// cosmetic/scriptlet injection on the affected site.
+const SHIELD_SCRIPTLET_EXEMPT_HOSTS = new Set(['netflix.com']);
+function isShieldScriptletExempt(rawUrl) {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    return [...SHIELD_SCRIPTLET_EXEMPT_HOSTS].some((domain) => host === domain || host.endsWith(`.${domain}`));
+  } catch {
+    return false;
+  }
+}
+
 async function setupShield() {
   try {
     const { ElectronBlocker } = await import('@ghostery/adblocker-electron');
@@ -564,6 +616,12 @@ async function setupShield() {
     blocker.on('request-blocked', () => {
       shield.blocked += 1;
     });
+
+    const injectCosmetics = blocker.onInjectCosmeticFilters;
+    blocker.onInjectCosmeticFilters = async (event, url, msg) => {
+      if (isShieldScriptletExempt(url)) return;
+      return injectCosmetics(event, url, msg);
+    };
 
     shield.blocker = blocker;
     shield.ready = true;
@@ -997,10 +1055,10 @@ function configureMainWebContents(window) {
     webPreferences.spellcheck = true;
     params.partition = BROWSE_PARTITION;
     // This attribute is applied to the guest before its first request, which
-    // matters for Google/Facebook sign-in pages that reject a Chrome-shaped UA.
+    // matters for sign-in pages and DRM hosts that reject a Chrome-shaped UA.
     // Ordinary tabs inherit the session's Chrome UA, and leaving the attribute
     // unset avoids leaking it into OAuth popups opened by those pages.
-    if (usesEmbeddedIdentity(params.src)) params.useragent = embeddedIdentityUserAgent();
+    if (usesRuntimeIdentity(params.src)) params.useragent = userAgentForUrl(params.src);
   });
 
   contents.on('did-attach-webview', (_event, guestContents) => {
