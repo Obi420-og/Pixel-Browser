@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0 — 2026-12-27
+
+### Browser compatibility
+- Google sign-in now uses Electron's embedded browser identity for auth hosts; Facebook/Meta sign-in uses the same identity. Ordinary sites keep the Chrome-shaped UA.
+- Chrome-shaped UAs now use Chrome's reduced version format, and the UA fallback is applied app-wide so browser-level requests such as favicons no longer leak the Pixel/Electron token.
+- OAuth popups keep `window.opener` and reload under the embedded identity so their JavaScript and request headers agree.
+
+### Netflix and DRM
+- Moved from official Electron to castLabs Electron for Content Security 45.5.0+wvcus, with Google's Widevine CDM installed and updated by Chromium's component updater.
+- Added production VMP signing through castLabs EVS for tagged macOS and Windows release builds. Without EVS secrets, tagged builds fail intentionally; non-release builds skip signing.
+- Linux Widevine works without VMP.
+
+### Other
+- Widevine CDM startup waits up to four seconds for the component without blocking the first window indefinitely.
+- Updated README, credits and third-party notices for castLabs Electron and Google Widevine.
+
 ## 0.2.1 — 2026-12-26
 
 - Fixed the New Tab launch page expanding when a recent page has a long title. The Recent pages card no longer stretches the dashboard, and titles truncate with an ellipsis so the Stream Kit card keeps its width.

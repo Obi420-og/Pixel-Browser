@@ -1,7 +1,7 @@
 {
   "name": "pixel-browser",
   "productName": "Pixel",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Pixel — the free, open-source browser built for streamers. Tabs, privacy, a built-in stream studio and clean OBS-ready Stage window.",
   "author": "Pixel Browser contributors",
   "license": "MIT",
@@ -31,7 +31,8 @@
     "dist": "pnpm build && electron-builder --publish never",
     "dist:mac": "pnpm build && electron-builder --mac --publish never",
     "dist:win": "pnpm build && electron-builder --win --publish never",
-    "dist:linux": "pnpm build && electron-builder --linux --publish never"
+    "dist:linux": "pnpm build && electron-builder --linux --publish never",
+    "postinstall": "node node_modules/electron/install.js"
   },
   "dependencies": {
     "@ghostery/adblocker-electron": "^2.20.3",
@@ -44,7 +45,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
-    "electron": "^45.8.2",
+    "electron": "https://github.com/castlabs/electron-releases#v45.5.0+wvcus",
     "electron-builder": "^26.18.0",
     "lucide-react": "^1.95.0",
     "react": "^19.3.1",

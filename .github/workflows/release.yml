@@ -49,6 +49,16 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 
+      - name: Set up Python for Widevine signing
+        if: runner.os != 'Linux'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install castLabs EVS client
+        if: runner.os != 'Linux'
+        run: python -m pip install --upgrade castlabs-evs
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -56,6 +66,10 @@ jobs:
         run: pnpm build
 
       - name: Package app
+        env:
+          EVS_ACCOUNT_NAME: ${{ secrets.EVS_ACCOUNT_NAME }}
+          EVS_PASSWD: ${{ secrets.EVS_PASSWD }}
+          EVS_PYTHON: ${{ runner.os == 'Windows' && 'python' || 'python3' }}
         run: ${{ matrix.command }}
 
       - name: Collect installers

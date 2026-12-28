@@ -1,3 +1,10 @@
+# castLabs Electron (Electron + Google Widevine) for DRM playback.
+# The VMP signature is added around signing; see scripts/vmp.cjs.
+electronDownload:
+  mirror: https://github.com/castlabs/electron-releases/releases/download/
+afterPack: scripts/vmp-after-pack.cjs
+afterSign: scripts/vmp-after-sign.cjs
+
 appId: com.pixel.browser
 productName: Pixel
 copyright: Copyright © 2026 Pixel Browser contributors

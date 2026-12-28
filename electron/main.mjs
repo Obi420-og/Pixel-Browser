@@ -9,6 +9,7 @@ import {
   dialog,
   nativeTheme,
   desktopCapturer,
+  components,
 } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -141,14 +142,101 @@ function searchUrl(query) {
   return `${SEARCH_ENGINES[engine] || SEARCH_ENGINES.duckduckgo}${encodeURIComponent(query)}`;
 }
 
+function platformUserAgentToken() {
+  return process.platform === 'darwin'
+    ? 'Macintosh; Intel Mac OS X 10_15_7'
+    : process.platform === 'win32'
+      ? 'Windows NT 10.0; Win64; x64'
+      : 'X11; Linux x86_64';
+}
+
+// Google's sign-in risk check rejects a Chrome-shaped Electron UA that has no
+// matching client-hint identity. Electron's own embedded identity (without the
+// Pixel app token) is the tested path through that flow. Facebook/Meta login
+// has the same "not approved browser" problem, so it gets that identity too.
+// Everything else keeps a Chrome-shaped UA for broad site compatibility.
+const GOOGLE_AUTH_HOST_RE = /^accounts\.(?:google\.[a-z.]+|youtube\.com)$/i;
+const EMBEDDED_IDENTITY_DOMAINS = ['facebook.com', 'facebook.net'];
+
+function isEmbeddedIdentityHost(hostname) {
+  const host = String(hostname || '').toLowerCase();
+  if (GOOGLE_AUTH_HOST_RE.test(host)) return true;
+  return EMBEDDED_IDENTITY_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`));
+}
+
 function browserUserAgent() {
-  const platform =
-    process.platform === 'darwin'
-      ? 'Macintosh; Intel Mac OS X 10_15_7'
-      : process.platform === 'win32'
-        ? 'Windows NT 10.0; Win64; x64'
-        : 'X11; Linux x86_64';
-  return `Mozilla/5.0 (${platform}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome} Safari/537.36`;
+  // Chrome's reduced UA always reports <major>.0.0.0; the full Chromium patch
+  // version is an unusual value that some browser checks reject.
+  const major = String(process.versions.chrome || '').split('.')[0];
+  return `Mozilla/5.0 (${platformUserAgentToken()}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
+}
+
+function embeddedIdentityUserAgent() {
+  const electronVersion = String(process.versions.electron || '').replace(/\+.*$/, '');
+  const electronToken = electronVersion ? `Electron/${electronVersion} ` : '';
+  return `Mozilla/5.0 (${platformUserAgentToken()}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome} ${electronToken}Safari/537.36`;
+}
+
+function usesEmbeddedIdentity(rawUrl) {
+  try {
+    return isEmbeddedIdentityHost(new URL(rawUrl).hostname);
+  } catch {
+    return false;
+  }
+}
+
+function userAgentForUrl(rawUrl) {
+  return usesEmbeddedIdentity(rawUrl) ? embeddedIdentityUserAgent() : browserUserAgent();
+}
+
+app.userAgentFallback = browserUserAgent();
+
+// castLabs' Electron gets Google's Widevine CDM from Chromium's component
+// updater. Start that early, but never hold the first window for more than a
+// few seconds if the network is slow.
+const WIDEVINE_WAIT_MS = 4000;
+
+function startWidevine() {
+  if (!components) {
+    console.warn('[pixel] This Electron build has no Widevine component API.');
+    return Promise.resolve();
+  }
+  const ready = components.whenReady().then(
+    () => {
+      try {
+        const status = components.status();
+        console.log('[pixel] Widevine ready:', JSON.stringify(status));
+      } catch {
+        console.log('[pixel] Widevine ready');
+      }
+    },
+    (error) => {
+      console.warn('[pixel] Widevine unavailable:', error?.message || error);
+    },
+  );
+  return Promise.race([
+    ready,
+    new Promise((resolve) => {
+      setTimeout(resolve, WIDEVINE_WAIT_MS);
+    }),
+  ]);
+}
+
+function syncEmbeddedIdentity(contents, rawUrl) {
+  if (!contents || contents.isDestroyed() || !isHttpUrl(rawUrl)) return;
+  const next = userAgentForUrl(rawUrl);
+  if (contents.getUserAgent() !== next) contents.setUserAgent(next);
+}
+
+function wireEmbeddedIdentity(contents) {
+  contents.on('did-start-navigation', (details) => {
+    if (!details.isMainFrame || details.isSameDocument) return;
+    syncEmbeddedIdentity(contents, details.url);
+  });
+  contents.on('will-redirect', (details) => {
+    if (!details.isMainFrame) return;
+    syncEmbeddedIdentity(contents, details.url);
+  });
 }
 
 function originLabel(rawUrl) {
@@ -253,7 +341,26 @@ async function askPermission(webContents, permission, details) {
 
 function setupSession() {
   pixelSession = session.fromPartition(BROWSE_PARTITION);
+  session.defaultSession.setUserAgent(browserUserAgent());
   pixelSession.setUserAgent(browserUserAgent());
+
+  // Keep the wire identity in step with the page identity. Google auth and
+  // Facebook/Meta sign-in pages use Electron's embedded identity while every
+  // other host gets the Chrome-shaped UA. One webRequest listener per session
+  // is the limit; Pixel does not otherwise use this event.
+  pixelSession.webRequest.onBeforeSendHeaders((details, callback) => {
+    const next = userAgentForUrl(details.url);
+    const headers = details.requestHeaders;
+    let replaced = false;
+    for (const key of Object.keys(headers)) {
+      if (key.toLowerCase() === 'user-agent') {
+        headers[key] = next;
+        replaced = true;
+      }
+    }
+    if (!replaced) headers['User-Agent'] = next;
+    callback({ requestHeaders: headers });
+  });
 
   // Sign-in cookies need to be durable without waiting for a perfect shutdown.
   // Flush shortly after changes so Twitch/YouTube/Kick sessions survive crashes,
@@ -772,10 +879,25 @@ function buildContextMenu(contents, window, params) {
 
 function attachGuestWebContents(contents) {
   contents.setWindowOpenHandler((details) => handleWindowOpen(contents, details));
+  wireEmbeddedIdentity(contents);
 
-  contents.on('did-create-window', (childWindow) => {
+  contents.on('did-create-window', (childWindow, details) => {
     childWindow.setMenuBarVisibility(false);
     const childContents = childWindow.webContents;
+    wireEmbeddedIdentity(childContents);
+    const childUrl = details?.url || childContents.getURL();
+    syncEmbeddedIdentity(childContents, childUrl);
+    let authReloaded = false;
+    childContents.on('did-finish-load', () => {
+      if (authReloaded || childContents.isDestroyed()) return;
+      const current = childContents.getURL();
+      if (!usesEmbeddedIdentity(current)) return;
+      // A window.open child's first navigation ignores setUserAgent(). Reload
+      // once through loadURL so its JavaScript sees the same embedded identity
+      // as its request headers; window.opener stays intact for OAuth callbacks.
+      authReloaded = true;
+      childContents.loadURL(current, { userAgent: embeddedIdentityUserAgent() }).catch(() => {});
+    });
     childContents.setWindowOpenHandler((details) => handleWindowOpen(childContents, details));
     childContents.on('context-menu', (_event, params) => {
       buildContextMenu(childContents, childWindow, params);
@@ -837,6 +959,11 @@ function configureMainWebContents(window) {
     webPreferences.partition = BROWSE_PARTITION;
     webPreferences.spellcheck = true;
     params.partition = BROWSE_PARTITION;
+    // This attribute is applied to the guest before its first request, which
+    // matters for Google/Facebook sign-in pages that reject a Chrome-shaped UA.
+    // Ordinary tabs inherit the session's Chrome UA, and leaving the attribute
+    // unset avoids leaking it into OAuth popups opened by those pages.
+    if (usesEmbeddedIdentity(params.src)) params.useragent = embeddedIdentityUserAgent();
   });
 
   contents.on('did-attach-webview', (_event, guestContents) => {
@@ -1604,6 +1731,7 @@ if (!gotSingleInstanceLock) {
 
   app.whenReady().then(async () => {
     nativeTheme.themeSource = 'dark';
+    const widevineStartup = startWidevine();
     if (process.platform === 'win32') app.setAppUserModelId('com.pixel.browser');
 
     appIconPath = app.isPackaged
@@ -1642,6 +1770,7 @@ if (!gotSingleInstanceLock) {
     }
 
     void setupShield();
+    await widevineStartup;
     createMainWindow();
     initUpdater({
       onState: (updateState) => {
