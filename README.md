@@ -110,7 +110,7 @@ Packaged apps land in `release/`. `pnpm dist` builds for the current OS. Update 
 
 Push a tag such as `v0.3.0` to run the [release workflow](.github/workflows/release.yml). It builds all three platforms on GitHub Actions and publishes the installers and update metadata to a GitHub Release. The release job is what feeds Electron's updater.
 
-> **Widevine/Netflix signing:** Mac and Windows release builds are VMP-signed through castLabs' free EVS service. Create the account with `python3 -m castlabs_evs.account signup` (email verification required), then add the repository Actions secrets `EVS_ACCOUNT_NAME` and `EVS_PASSWD`. Tagged builds fail without them by design; non-tag builds skip VMP signing. Linux Widevine does not use VMP.
+> **Widevine/Netflix signing:** Mac and Windows release builds are VMP-signed through castLabs' free EVS service. Create the account with `python3 -m castlabs_evs.account signup` (email verification required), then add the repository Actions secrets `EVS_ACCOUNT_NAME` and `EVS_PASSWD`. Tagged builds fail without them by design; non-tag builds skip VMP signing. The workflow verifies the signature after signing. Linux Widevine does not use VMP.
 
 > **Signing:** Community macOS builds are ad-hoc signed, not notarized, and Windows/Linux artifacts are unsigned. Expect Gatekeeper / SmartScreen warnings. To ship signed builds, remove `identity: "-"` from [`electron-builder.yml`](electron-builder.yml), enable macOS hardened runtime, provide the relevant Apple/Microsoft signing credentials, and a future build can make macOS auto-updates available. See the workflow for the current build steps.
 

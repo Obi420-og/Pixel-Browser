@@ -9,7 +9,7 @@
 
 ### Netflix and DRM
 - Moved from official Electron to castLabs Electron for Content Security 45.5.0+wvcus, with Google's Widevine CDM installed and updated by Chromium's component updater.
-- Added production VMP signing through castLabs EVS for tagged macOS and Windows release builds. Without EVS secrets, tagged builds fail intentionally; non-release builds skip signing.
+- Added production VMP signing through castLabs EVS for tagged macOS and Windows release builds, with a post-sign verification step. Without EVS secrets, tagged builds fail intentionally; non-release builds skip signing.
 - Linux Widevine works without VMP.
 
 ### Other

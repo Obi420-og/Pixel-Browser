@@ -21,5 +21,6 @@ exports.vmpSign = function vmpSign(appOutDir) {
   const run = (...args) => execFileSync(python, ['-m', ...args], { stdio: 'inherit', env });
   run('castlabs_evs.account', 'reauth');
   run('castlabs_evs.vmp', 'sign-pkg', appOutDir);
-  console.log(`  • VMP signed ${appOutDir}`);
+  run('castlabs_evs.vmp', 'verify-pkg', appOutDir);
+  console.log(`  • VMP signed and verified ${appOutDir}`);
 };
