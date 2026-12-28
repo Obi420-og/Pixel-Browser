@@ -10,7 +10,7 @@ No Pixel account. No telemetry. No paid tiers. Just MIT-licensed code and a very
 
 ## What's new in 0.3.0
 
-- **Netflix and other DRM video.** Pixel now runs on castLabs' Electron for Content Security, which installs and updates Google's Widevine CDM through Chromium's component updater. Tagged release builds are VMP-signed through castLabs EVS, as production streaming services require. The Widevine CDM is Google's proprietary component and is downloaded at runtime, not bundled.
+- **Netflix and other DRM video.** Pixel now runs on castLabs' Electron for Content Security, which installs and updates Google's Widevine CDM through Chromium's component updater. Tagged release builds are VMP-signed through castLabs EVS, as production streaming services require. The Widevine CDM is Google's proprietary component and is downloaded at runtime, not bundled. Pixel waits for it with a one-time setup window before opening the browser after the first install.
 - **Google and Facebook sign-in.** Google auth pages and Facebook sign-in now use Electron's embedded browser identity instead of a Chrome-shaped UA, while ordinary sites keep a Chrome-shaped identity. OAuth popups preserve `window.opener` and reload under the embedded identity.
 - **Cleaner browser identity.** Normal tabs and browser-level requests now share a realistic reduced Chrome UA, so the old Pixel/Electron token no longer leaks through favicon and host requests.
 

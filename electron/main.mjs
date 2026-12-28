@@ -100,6 +100,7 @@ let store = null;
 let overlay = null;
 let pickerSession = null;
 let appIsQuitting = false;
+let startupInProgress = false;
 let quitFlushStarted = false;
 let rendererReady = false;
 let appIconPath = '';
@@ -192,17 +193,20 @@ function userAgentForUrl(rawUrl) {
 app.userAgentFallback = browserUserAgent();
 
 // castLabs' Electron gets Google's Widevine CDM from Chromium's component
-// updater. Start that early, but never hold the first window for more than a
-// few seconds if the network is slow.
-const WIDEVINE_WAIT_MS = 4000;
+// updater. A first install can take a while, so wait for it (with a cap) and
+// show a setup window instead of opening the browser before DRM is usable.
+const WIDEVINE_WAIT_MS = 60000;
+let widevineSettled = false;
 
 function startWidevine() {
   if (!components) {
+    widevineSettled = true;
     console.warn('[pixel] This Electron build has no Widevine component API.');
     return Promise.resolve();
   }
   const ready = components.whenReady().then(
     () => {
+      widevineSettled = true;
       try {
         const status = components.status();
         console.log('[pixel] Widevine ready:', JSON.stringify(status));
@@ -211,6 +215,7 @@ function startWidevine() {
       }
     },
     (error) => {
+      widevineSettled = true;
       console.warn('[pixel] Widevine unavailable:', error?.message || error);
     },
   );
@@ -220,6 +225,35 @@ function startWidevine() {
       setTimeout(resolve, WIDEVINE_WAIT_MS);
     }),
   ]);
+}
+
+function createWidevineSplash() {
+  const splash = new BrowserWindow({
+    width: 470,
+    height: 310,
+    frame: false,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    show: false,
+    backgroundColor: '#080810',
+    title: 'Pixel',
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  splash.setMenuBarVisibility(false);
+  splash.loadFile(path.join(__dirname, 'splash.html')).catch((error) => {
+    console.warn('[pixel] Could not load Widevine setup window:', error?.message || error);
+    if (!splash.isDestroyed()) splash.close();
+  });
+  splash.once('ready-to-show', () => {
+    if (!splash.isDestroyed()) splash.show();
+  });
+  return splash;
 }
 
 function syncEmbeddedIdentity(contents, rawUrl) {
@@ -715,6 +749,9 @@ function flushPendingNewTabs() {
 
 function focusMainWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) {
+    // While Widevine setup is still running, the initial window is deliberately
+    // held back. URL requests are queued and flushed once it opens.
+    if (startupInProgress) return;
     createMainWindow();
     return;
   }
@@ -1730,6 +1767,7 @@ if (!gotSingleInstanceLock) {
   });
 
   app.whenReady().then(async () => {
+    startupInProgress = true;
     nativeTheme.themeSource = 'dark';
     const widevineStartup = startWidevine();
     if (process.platform === 'win32') app.setAppUserModelId('com.pixel.browser');
@@ -1770,8 +1808,20 @@ if (!gotSingleInstanceLock) {
     }
 
     void setupShield();
+    let widevineSplashTimer = null;
+    let widevineSplashWindow = null;
+    if (!widevineSettled) {
+      // Don't flash a splash during a fast, already-installed startup.
+      widevineSplashTimer = setTimeout(() => {
+        widevineSplashTimer = null;
+        if (!widevineSettled) widevineSplashWindow = createWidevineSplash();
+      }, 600);
+    }
     await widevineStartup;
+    if (widevineSplashTimer) clearTimeout(widevineSplashTimer);
+    if (widevineSplashWindow && !widevineSplashWindow.isDestroyed()) widevineSplashWindow.close();
     createMainWindow();
+    startupInProgress = false;
     initUpdater({
       onState: (updateState) => {
         if (mainWindow && !mainWindow.isDestroyed()) {
@@ -1782,6 +1832,7 @@ if (!gotSingleInstanceLock) {
   });
 
   app.on('activate', () => {
+    if (startupInProgress) return;
     if (!mainWindow || mainWindow.isDestroyed()) createMainWindow();
     else focusMainWindow();
   });
@@ -1804,7 +1855,9 @@ if (!gotSingleInstanceLock) {
   });
 
   app.on('window-all-closed', () => {
-    if (!isMac) app.quit();
+    // While the initial Widevine setup window is preparing the browser, a
+    // transient close must not quit the app before the main window exists.
+    if (!isMac && !startupInProgress) app.quit();
   });
 
   app.on('will-quit', () => {

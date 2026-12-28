@@ -10,9 +10,10 @@ const python = process.env.EVS_PYTHON || (process.platform === 'win32' ? 'python
 /** @param {string} appOutDir the folder holding Pixel.exe or Pixel.app */
 exports.vmpSign = function vmpSign(appOutDir) {
   if (!process.env.EVS_ACCOUNT_NAME || !process.env.EVS_PASSWD) {
-    const message = 'EVS_ACCOUNT_NAME and EVS_PASSWD are required to VMP-sign tagged releases (Netflix/DRM needs a production Widevine signature).';
-    if ((process.env.GITHUB_REF || '').startsWith('refs/tags/')) throw new Error(message);
-    console.log(`  • VMP signing skipped: ${message}`);
+    if ((process.env.GITHUB_REF || '').startsWith('refs/tags/')) {
+      throw new Error('EVS_ACCOUNT_NAME and EVS_PASSWD are required to VMP-sign tagged releases (Netflix/DRM needs a production Widevine signature).');
+    }
+    console.log('  • VMP signing skipped: EVS_ACCOUNT_NAME / EVS_PASSWD not set (development build; production Netflix needs VMP signing)');
     return;
   }
   // EVS reads these environment variables itself, so the password never goes on a command line.

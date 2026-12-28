@@ -13,7 +13,7 @@
 - Linux Widevine works without VMP.
 
 ### Other
-- Widevine CDM startup waits up to four seconds for the component without blocking the first window indefinitely.
+- First launch waits for Widevine setup (with a small setup window) before opening the browser, up to 60 seconds; later launches open immediately.
 - Updated README, credits and third-party notices for castLabs Electron and Google Widevine.
 
 ## 0.2.1 — 2026-12-26

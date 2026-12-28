@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:" />
+    <meta name="color-scheme" content="dark" />
+    <title>Pixel</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #080810;
+        color: #eceafe;
+        font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      }
+      body {
+        display: grid;
+        place-items: center;
+        -webkit-app-region: drag;
+        background:
+          radial-gradient(circle at 50% 0%, rgba(124, 92, 255, 0.18), transparent 58%),
+          #080810;
+      }
+      .wrap {
+        width: 100%;
+        padding: 32px 40px;
+        text-align: center;
+      }
+      .mark {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        margin-bottom: 22px;
+        font-size: 21px;
+        font-weight: 700;
+        letter-spacing: -0.04em;
+      }
+      .mark i {
+        width: 23px;
+        height: 23px;
+        border-radius: 7px;
+        background: linear-gradient(135deg, #7c5cff, #37d6ff);
+        box-shadow: 0 0 28px rgba(124, 92, 255, 0.4);
+      }
+      .spinner {
+        width: 30px;
+        height: 30px;
+        margin: 0 auto 18px;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.1);
+        border-top-color: #7c5cff;
+        animation: spin 1s linear infinite;
+      }
+      h1 {
+        margin: 0 0 9px;
+        font-size: 21px;
+        font-weight: 650;
+        letter-spacing: -0.03em;
+      }
+      p {
+        margin: 0;
+        color: #a7a2c8;
+        font-size: 13px;
+        line-height: 1.55;
+      }
+      .hint {
+        margin-top: 16px;
+        font-size: 11px;
+        color: #6f6a8e;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <div class="mark"><i></i>pixel</div>
+      <div class="spinner" aria-hidden="true"></div>
+      <h1>Preparing Widevine for Netflix</h1>
+      <p>Google Widevine is downloading for the first time.<br />This one-time setup usually takes under a minute.</p>
+      <div class="hint">Pixel will open as soon as it is ready.</div>
+    </main>
+  </body>
+</html>
