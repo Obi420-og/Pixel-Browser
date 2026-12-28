@@ -10,6 +10,7 @@ import {
   nativeTheme,
   desktopCapturer,
   components,
+  webContents,
 } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -1673,6 +1674,62 @@ function setupIpc() {
   });
 
   ipcMain.handle('stage:open', (_event, url) => ({ ok: openStageWindow(url) }));
+
+  ipcMain.handle('browser:picture-in-picture', async (_event, contentsId) => {
+    const guest = Number.isInteger(contentsId) ? webContents.fromId(contentsId) : null;
+    if (!guest || guest.isDestroyed()) {
+      return { ok: false, error: 'No page is ready for picture-in-picture.' };
+    }
+
+    const findAndToggle = `(async () => {
+      try {
+        if (document.pictureInPictureElement) {
+          await document.exitPictureInPicture();
+          return { ok: true, action: 'closed' };
+        }
+        if (!document.pictureInPictureEnabled) {
+          return { ok: false, error: 'Picture-in-picture is not available on this page.' };
+        }
+        const videos = Array.from(document.querySelectorAll('video'));
+        const video =
+          videos.find((item) => !item.paused && !item.ended && item.readyState > 0) ||
+          videos.find((item) => item.readyState > 0) ||
+          videos.find((item) => item.videoWidth > 0) ||
+          videos[0];
+        if (!video) {
+          return { ok: false, noVideo: true, error: 'No video found on this page.' };
+        }
+        if (video.disablePictureInPicture) {
+          return { ok: false, error: 'This video does not allow picture-in-picture.' };
+        }
+        if (typeof video.requestPictureInPicture !== 'function') {
+          return { ok: false, error: 'Picture-in-picture is not supported for this video.' };
+        }
+        await video.requestPictureInPicture();
+        return { ok: true, action: 'opened' };
+      } catch (error) {
+        return { ok: false, error: error?.message || 'Picture-in-picture could not start.' };
+      }
+    })()`;
+
+    let lastError = 'No video found on this page.';
+    try {
+      const frames = guest.mainFrame?.framesInSubtree || [];
+      for (const frame of frames) {
+        let result;
+        try {
+          result = await frame.executeJavaScript(findAndToggle, true);
+        } catch {
+          continue;
+        }
+        if (result?.ok) return result;
+        if (result && !result.noVideo && result.error) lastError = result.error;
+      }
+      return { ok: false, error: lastError };
+    } catch (error) {
+      return { ok: false, error: error?.message || 'Picture-in-picture could not start.' };
+    }
+  });
 
   ipcMain.handle('downloads:list', () => downloads);
 

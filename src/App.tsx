@@ -18,6 +18,7 @@ import {
   Info,
   MessageSquare,
   MonitorUp,
+  PictureInPicture2,
   Pin,
   PinOff,
   Plus,
@@ -54,6 +55,7 @@ import type {
 } from './types';
 import { hostOf, isHttpUrl, prettyPath } from './lib/navigation';
 import { compactNumber, makeId } from './lib/format';
+import { accentColorsFromHex, normalizeHexColor } from './lib/colors';
 import { TabStrip } from './components/TabStrip';
 import { Toolbar } from './components/Toolbar';
 import { NewTab } from './components/NewTab';
@@ -750,6 +752,27 @@ export default function App() {
       ),
     }));
     setPopover(null);
+  };
+
+  const togglePictureInPicture = async () => {
+    if (!activeTab || activeTab.kind !== 'web') {
+      showToast('Open a video page to use picture in picture.');
+      return;
+    }
+    const webview = webviewsRef.current.get(activeTab.id);
+    const contentsId = webview?.getWebContentsId();
+    if (!contentsId) {
+      showToast('No page is ready for picture in picture.');
+      return;
+    }
+    try {
+      const result = await window.pixel.togglePictureInPicture(contentsId);
+      if (!result.ok) {
+        showToast(result.error || 'No video found on this page.');
+      }
+    } catch {
+      showToast('Picture in picture could not start.');
+    }
   };
 
   const duplicateTab = (tabId: string) => {
@@ -1516,9 +1539,30 @@ export default function App() {
   }, [loaded]);
 
   useEffect(() => {
-    document.documentElement.dataset.accent = data?.settings.accent || 'violet';
-    document.documentElement.dataset.reduceMotion = data?.settings.reduceMotion ? 'true' : 'false';
-  }, [data?.settings.accent, data?.settings.reduceMotion]);
+    const root = document.documentElement;
+    const settings = data?.settings;
+    const customAccent = normalizeHexColor(settings?.customAccent || '');
+    if (customAccent) {
+      const colors = accentColorsFromHex(customAccent);
+      root.dataset.accent = 'custom';
+      root.style.setProperty('--accent', colors.accent);
+      root.style.setProperty('--accent-rgb', colors.accentRgb);
+      root.style.setProperty('--accent-2', colors.accent2);
+      root.style.setProperty('--accent-2-rgb', colors.accent2Rgb);
+    } else {
+      root.dataset.accent = settings?.accent || 'violet';
+      for (const property of ['--accent', '--accent-rgb', '--accent-2', '--accent-2-rgb']) {
+        root.style.removeProperty(property);
+      }
+    }
+    root.dataset.reduceMotion = settings?.reduceMotion ? 'true' : 'false';
+    root.dataset.compact = settings?.compactMode ? 'true' : 'false';
+  }, [
+    data?.settings.accent,
+    data?.settings.customAccent,
+    data?.settings.reduceMotion,
+    data?.settings.compactMode,
+  ]);
 
   useEffect(() => {
     if (!activeTab) {
@@ -1769,6 +1813,13 @@ export default function App() {
         label: activeTab.muted ? 'Unmute current tab' : 'Mute current tab',
         icon: activeTab.muted ? <Volume2 size={15} /> : <VolumeX size={15} />,
         run: () => toggleMuteTab(activeId),
+      });
+      pushAction({
+        id: 'action-picture-in-picture',
+        label: 'Picture in picture',
+        detail: 'Float the current video in its own window',
+        icon: <PictureInPicture2 size={15} />,
+        run: () => void togglePictureInPicture(),
       });
       pushAction({
         id: 'action-reload',
@@ -2222,6 +2273,7 @@ export default function App() {
         onNavigate={navigateActive}
         onToggleBookmark={toggleBookmark}
         onOpenShield={() => togglePopoverAt('shield')}
+        onTogglePictureInPicture={() => void togglePictureInPicture()}
         onOpenSplit={() => togglePopoverAt('split')}
         onOpenStage={() => void openStage()}
         onToggleChat={toggleChat}

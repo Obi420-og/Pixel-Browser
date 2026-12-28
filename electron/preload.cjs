@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld('pixel', {
   setShieldEnabled: (enabled) => ipcRenderer.invoke('shield:set', enabled),
 
   openStage: (url) => ipcRenderer.invoke('stage:open', url),
+  togglePictureInPicture: (webContentsId) =>
+    ipcRenderer.invoke('browser:picture-in-picture', webContentsId),
 
   getDownloads: () => ipcRenderer.invoke('downloads:list'),
   openDownload: (id) => ipcRenderer.invoke('downloads:open', id),

@@ -1,20 +1,26 @@
 import {
+  CirclePlay,
   ExternalLink,
-  Hash,
   LoaderCircle,
   MessageSquare,
+  Radio,
   RefreshCw,
   TriangleAlert,
   UserRound,
   X,
+  Zap,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { PixelWebview, Settings } from '../types';
+import type { ChatProvider, ChatSource, PixelWebview, Settings } from '../types';
 import {
-  isValidTwitchChannel,
-  normalizeTwitchChannel,
-  twitchChatUrl,
-} from '../lib/twitch';
+  CHAT_PROVIDERS,
+  MAX_CHAT_SOURCES,
+  chatProviderInfo,
+  chatSourceLabel,
+  chatSourceUrl,
+  parseChatTarget,
+} from '../lib/chat';
+import { makeId } from '../lib/format';
 
 interface ChatDockProps {
   settings: Settings;
@@ -27,10 +33,17 @@ interface ChatDockProps {
 interface ChatFrameProps {
   url: string;
   label: string;
+  serviceLabel: string;
   onOpenInTab: () => void;
 }
 
-function ChatFrame({ url, label, onOpenInTab }: ChatFrameProps) {
+const PROVIDER_ICONS: Record<ChatProvider, typeof MessageSquare> = {
+  twitch: Radio,
+  kick: Zap,
+  youtube: CirclePlay,
+};
+
+function ChatFrame({ url, label, serviceLabel, onOpenInTab }: ChatFrameProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +79,7 @@ function ChatFrame({ url, label, onOpenInTab }: ChatFrameProps) {
       if (failure.isMainFrame === false) return;
       if (failure.errorCode === -3 || failure.errorCode === 0) return;
       setLoading(false);
-      setError(failure.errorDescription || 'Twitch chat could not be loaded.');
+      setError(failure.errorDescription || `${serviceLabel} could not be loaded.`);
     };
 
     webview.addEventListener('did-start-loading', onStart);
@@ -81,7 +94,7 @@ function ChatFrame({ url, label, onOpenInTab }: ChatFrameProps) {
       webview.removeEventListener('did-fail-load', onFail);
       webview.remove();
     };
-  }, [url, label, attempt]);
+  }, [url, label, serviceLabel, attempt]);
 
   return (
     <div className="chat-frame">
@@ -116,6 +129,72 @@ function ChatFrame({ url, label, onOpenInTab }: ChatFrameProps) {
   );
 }
 
+interface ChatSourceCardProps {
+  source: ChatSource;
+  reloadToken: number;
+  onRefresh: () => void;
+  onRemove: () => void;
+  onOpenInTab: () => void;
+}
+
+function ChatSourceCard({
+  source,
+  reloadToken,
+  onRefresh,
+  onRemove,
+  onOpenInTab,
+}: ChatSourceCardProps) {
+  const info = chatProviderInfo(source.provider);
+  const Icon = PROVIDER_ICONS[source.provider] || MessageSquare;
+
+  return (
+    <section className="chat-source" aria-label={chatSourceLabel(source)}>
+      <header className="chat-source-head">
+        <span className={`chat-source-provider provider-${source.provider}`} aria-hidden="true">
+          <Icon size={13} />
+        </span>
+        <div className="chat-source-copy">
+          <strong>{info.label}</strong>
+          <span>{source.target}</span>
+        </div>
+        <div className="chat-source-actions">
+          <button
+            type="button"
+            onClick={onRefresh}
+            aria-label={`Reload ${info.label} chat`}
+            title="Reload chat"
+          >
+            <RefreshCw size={14} />
+          </button>
+          <button
+            type="button"
+            onClick={onOpenInTab}
+            aria-label={`Open ${info.label} chat in a tab`}
+            title="Open in a tab"
+          >
+            <ExternalLink size={14} />
+          </button>
+          <button
+            type="button"
+            onClick={onRemove}
+            aria-label={`Remove ${info.label} chat`}
+            title="Remove chat"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      </header>
+      <ChatFrame
+        key={`${source.id}:${reloadToken}`}
+        url={chatSourceUrl(source)}
+        label={`${info.label} chat for ${source.target}`}
+        serviceLabel={`${info.label} chat`}
+        onOpenInTab={onOpenInTab}
+      />
+    </section>
+  );
+}
+
 export function ChatDock({
   settings,
   onSettingsChange,
@@ -123,31 +202,54 @@ export function ChatDock({
   onOpenUrl,
   onOpenAccounts,
 }: ChatDockProps) {
-  const [draft, setDraft] = useState(settings.twitchChannel);
-  const [loadedChannel, setLoadedChannel] = useState(() =>
-    isValidTwitchChannel(settings.twitchChannel)
-      ? normalizeTwitchChannel(settings.twitchChannel)
-      : '',
-  );
+  const sources = settings.chatSources ?? [];
+  const [provider, setProvider] = useState<ChatProvider>('twitch');
+  const [draft, setDraft] = useState('');
   const [formError, setFormError] = useState('');
-  const [reloadToken, setReloadToken] = useState(0);
+  const [reloadTokens, setReloadTokens] = useState<Record<string, number>>({});
+  const info = chatProviderInfo(provider);
+  const ProviderIcon = PROVIDER_ICONS[provider];
 
-  const loadChannel = (event?: FormEvent) => {
-    event?.preventDefault();
-    const next = normalizeTwitchChannel(draft);
-    if (!isValidTwitchChannel(next)) {
-      setFormError('Use a Twitch channel name with 2–25 letters, numbers or underscores.');
+  const addSource = (event: FormEvent) => {
+    event.preventDefault();
+    const target = parseChatTarget(provider, draft);
+    if (!target) {
+      setFormError(info.error);
       return;
     }
+    if (sources.some((source) => source.provider === provider && source.target === target)) {
+      setFormError('That chat is already in the dock.');
+      return;
+    }
+    if (sources.length >= MAX_CHAT_SOURCES) {
+      setFormError(`You can keep up to ${MAX_CHAT_SOURCES} chats in the dock.`);
+      return;
+    }
+
+    const nextSource: ChatSource = { id: makeId(), provider, target };
+    const patch: Partial<Settings> = { chatSources: [...sources, nextSource] };
+    if (provider === 'twitch' && !parseChatTarget('twitch', settings.twitchChannel)) {
+      patch.twitchChannel = target;
+    }
+    onSettingsChange(patch);
+    setDraft('');
     setFormError('');
-    setDraft(next);
-    onSettingsChange({ twitchChannel: next });
-    setLoadedChannel(next);
-    setReloadToken((value) => value + 1);
   };
 
-  const refresh = () => {
-    if (loadedChannel) setReloadToken((value) => value + 1);
+  const removeSource = (id: string) => {
+    onSettingsChange({ chatSources: sources.filter((source) => source.id !== id) });
+  };
+
+  const refreshSource = (id: string) => {
+    setReloadTokens((previous) => ({ ...previous, [id]: (previous[id] || 0) + 1 }));
+  };
+
+  const refreshAll = () => {
+    setReloadTokens((previous) => {
+      const next = { ...previous };
+      for (const source of sources) next[source.id] = (next[source.id] || 0) + 1;
+      return next;
+    });
   };
 
   return (
@@ -157,29 +259,23 @@ export function ChatDock({
           <p className="eyebrow">STREAM CHAT</p>
           <h2>
             Chat
-            {loadedChannel && <span className="chat-channel-tag">#{loadedChannel}</span>}
+            {sources.length > 0 && (
+              <span className="chat-channel-tag">
+                {sources.length} {sources.length === 1 ? 'chat' : 'chats'}
+              </span>
+            )}
           </h2>
         </div>
         <div className="chat-head-actions">
           <button
             type="button"
             className="icon-button"
-            onClick={refresh}
-            disabled={!loadedChannel}
-            aria-label="Reload chat"
-            title="Reload chat"
+            onClick={refreshAll}
+            disabled={sources.length === 0}
+            aria-label="Reload all chats"
+            title="Reload all chats"
           >
             <RefreshCw size={16} />
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            onClick={() => loadedChannel && onOpenUrl(twitchChatUrl(loadedChannel))}
-            disabled={!loadedChannel}
-            aria-label="Open chat in a tab"
-            title="Open chat in a tab"
-          >
-            <ExternalLink size={16} />
           </button>
           <button
             type="button"
@@ -193,46 +289,66 @@ export function ChatDock({
         </div>
       </header>
 
-      <form className="chat-channel-form" onSubmit={loadChannel}>
-        <Hash size={14} />
+      <form className="chat-channel-form chat-add-form" onSubmit={addSource}>
+        <ProviderIcon size={15} />
+        <select
+          className="chat-provider-select"
+          value={provider}
+          onChange={(event) => {
+            setProvider(event.target.value as ChatProvider);
+            setDraft('');
+            setFormError('');
+          }}
+          aria-label="Chat service"
+        >
+          {CHAT_PROVIDERS.map((entry) => (
+            <option key={entry.id} value={entry.id}>
+              {entry.label}
+            </option>
+          ))}
+        </select>
         <input
           className="input"
           value={draft}
-          maxLength={60}
-          autoFocus={!loadedChannel}
+          maxLength={200}
           onChange={(event) => {
             setDraft(event.target.value);
             setFormError('');
-            onSettingsChange({ twitchChannel: event.target.value });
           }}
-          placeholder="Twitch channel"
-          aria-label="Twitch channel"
+          placeholder={info.placeholder}
+          aria-label={info.inputLabel}
+          title={info.hint}
           spellCheck={false}
           autoComplete="off"
         />
         <button type="submit" className="chat-load-button">
-          Load
+          Add
         </button>
       </form>
       {formError && <p className="chat-form-error">{formError}</p>}
 
-      <div className="chat-dock-body">
-        {loadedChannel ? (
-          <ChatFrame
-            key={`${loadedChannel}-${reloadToken}`}
-            url={twitchChatUrl(loadedChannel)}
-            label={`Twitch chat for ${loadedChannel}`}
-            onOpenInTab={() => onOpenUrl(twitchChatUrl(loadedChannel))}
-          />
+      <div className="chat-dock-body chat-dock-sources">
+        {sources.length > 0 ? (
+          sources.map((source) => (
+            <ChatSourceCard
+              key={source.id}
+              source={source}
+              reloadToken={reloadTokens[source.id] || 0}
+              onRefresh={() => refreshSource(source.id)}
+              onRemove={() => removeSource(source.id)}
+              onOpenInTab={() => onOpenUrl(chatSourceUrl(source))}
+            />
+          ))
         ) : (
           <div className="chat-empty">
             <span className="chat-empty-icon">
               <MessageSquare size={26} />
             </span>
-            <h3>Your chat, docked.</h3>
+            <h3>Your chats, docked.</h3>
             <p>
-              Enter your Twitch channel above. Reading chat works without signing in; sign in
-              once to send messages and Pixel will remember your session.
+              Add a Twitch or Kick channel, or a YouTube live video above. You can stack up to
+              {' '}
+              {MAX_CHAT_SOURCES} chats here.
             </p>
             <button type="button" className="button ghost" onClick={onOpenAccounts}>
               <UserRound size={14} />
@@ -245,17 +361,10 @@ export function ChatDock({
       <footer className="chat-dock-foot">
         <span>
           <UserRound size={12} />
-          Sending messages uses your Twitch login.
+          Reading works without an account. Sign in to send messages.
         </span>
-        <button
-          type="button"
-          className="text-button"
-          onClick={() => onOpenUrl('https://www.twitch.tv/login')}
-        >
-          Sign in
-        </button>
         <button type="button" className="text-button" onClick={onOpenAccounts}>
-          All accounts
+          Accounts &amp; sign-ins
         </button>
       </footer>
     </aside>

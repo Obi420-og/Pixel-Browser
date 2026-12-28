@@ -2,13 +2,20 @@
 
 **Browse like a creator.**
 
-Pixel is a free, open-source desktop browser built for people who stream. It is a real, everyday Chromium browser — tabs, search, history, bookmarks, downloads, split view — with a built-in stream studio, OBS-ready overlays, a clean capture window, a docked chat, and your streaming accounts signed in and remembered.
+Pixel is a free, open-source desktop browser built for people who stream. It is a real, everyday Chromium browser — tabs, search, history, bookmarks, downloads, split view — with a built-in stream studio, OBS-ready overlays, a clean capture window, a multi-service chat dock, picture-in-picture, and your streaming accounts signed in and remembered.
 
 No Pixel account. No telemetry. No paid tiers. Just MIT-licensed code and a very good time.
 
 ![Pixel new tab page](docs/screenshots/new-tab.png)
 
-## What's new in 0.3.0
+## What's new in 0.4.0
+
+- **Multi-chat dock.** Add Twitch, Kick and YouTube chats to the dock and stack up to four at once. Each chat has its own reload, open-in-tab and remove controls; YouTube takes a live video URL or 11-character video ID, while Twitch and Kick take channel names.
+- **Picture-in-picture.** Float the video on the current page from the new toolbar button or the command palette. It also finds video players inside frames, and the same action closes the floating player.
+- **More appearance control.** Pick a custom accent colour and switch on Compact UI to shorten the tab bar and toolbar.
+- **Netflix compatibility.** Privacy Shield now skips scriptlet injection on Netflix, which was causing the NSES-UHX "Something went wrong" crash in the shows page. Netflix's site and CDN hosts also use the runtime's native Electron identity, avoiding the spoofed-Chrome-UA issue that can break DRM playback.
+
+The 0.3.0 compatibility work remains in this build:
 
 - **Netflix and other DRM video.** Pixel now runs on castLabs' Electron for Content Security, which installs and updates Google's Widevine CDM through Chromium's component updater. Tagged release builds are VMP-signed through castLabs EVS, as production streaming services require. The Widevine CDM is Google's proprietary component and is downloaded at runtime, not bundled. Pixel waits for it with a one-time setup window before opening the browser after the first install.
 - **Google and Facebook sign-in.** Google auth pages and Facebook sign-in now use Electron's embedded browser identity instead of a Chrome-shaped UA, while ordinary sites keep a Chrome-shaped identity. OAuth popups preserve `window.opener` and reload under the embedded identity.
@@ -30,7 +37,9 @@ Most streamers juggle a browser, a chat window, a timer site, an alert tester an
 - **A browser you can live in** — tabs, split view, session restore, find in page, downloads, history, bookmarks and address-bar suggestions.
 - **Studio** — a stream timer, follower goal, now playing card, alert sounds/queue/presets and OBS browser-source URLs, all in one sidebar.
 - **Accounts & sign-ins** — a local sign-in hub for the platforms you actually use. Sessions are stored in Pixel's profile and persist across restarts.
-- **Chat dock** — keep Twitch chat beside your tabs. Reading works without an account; sign in once to send messages and Pixel remembers you.
+- **Chat dock** — keep Twitch, Kick and YouTube chats beside your tabs, up to four at once. Reading generally works without an account; sign in once to send messages and Pixel remembers you.
+- **Picture-in-picture** — float a playing video from the toolbar or command palette, including players inside frames.
+- **Make it yours** — choose a custom accent colour and turn on Compact UI for a shorter tab bar and a slimmer toolbar.
 - **Command palette** — search tabs, history, bookmarks and actions from one keyboard-driven bar.
 - **Stage** — pops the active page into a frameless, OBS-friendly window titled `Pixel Stage`. Capture it in OBS and show *only* the page, never your browser tabs.
 - **Privacy Shield** — blocks ads and trackers with Ghostery's open-source, uBlock-compatible engine.
@@ -55,6 +64,18 @@ Presets, optional sounds, sequential alert queues and a session feed for what ju
 Sign in to the platforms you stream with, and stay signed in on this computer.
 
 ![Pixel Accounts and sign-ins](docs/screenshots/accounts.png)
+
+### Multi-chat
+
+Keep Twitch, Kick and YouTube chats together in the dock, with up to four chats stacked side by side.
+
+![Pixel multi-chat dock](docs/screenshots/chat.png)
+
+### Appearance
+
+Choose a preset accent or your own colour, and turn on Compact UI for a shorter tab bar and toolbar.
+
+![Pixel appearance settings](docs/screenshots/appearance.png)
 
 ### Command palette
 
@@ -108,7 +129,7 @@ pnpm dist:linux  # AppImage + tar.gz
 
 Packaged apps land in `release/`. `pnpm dist` builds for the current OS. Update metadata (`latest.yml`, `latest-mac.yml`, `latest-linux.yml`) is generated alongside the installers.
 
-Push a tag such as `v0.3.0` to run the [release workflow](.github/workflows/release.yml). It builds all three platforms on GitHub Actions and publishes the installers and update metadata to a GitHub Release. The release job is what feeds Electron's updater.
+Push a tag such as `v0.4.0` to run the [release workflow](.github/workflows/release.yml). It builds all three platforms on GitHub Actions and publishes the installers and update metadata to a GitHub Release. The release job is what feeds Electron's updater.
 
 > **Widevine/Netflix signing:** Mac and Windows release builds are VMP-signed through castLabs' free EVS service. Create the account with `python3 -m castlabs_evs.account signup` (email verification required), then add the repository Actions secrets `EVS_ACCOUNT_NAME` and `EVS_PASSWD`. Tagged builds fail without them by design; non-tag builds skip VMP signing. The workflow verifies the signature after signing. Linux Widevine does not use VMP.
 
@@ -123,11 +144,12 @@ Push a tag such as `v0.3.0` to run the [release workflow](.github/workflows/rele
 - **Split view** shows the focused page on the left and a second tab on the right. Swap or close it from the banner above the pages.
 - **Stage** opens the active page in a clean window. Press `F11` for full screen; `Esc` leaves full screen.
 - **Studio** opens from the toolbar. Going live starts the overlay timer; the title bar shows a live pill while it runs.
-- **Chat** opens the docked Twitch chat from the toolbar or Studio. Use the right-side Chat button again to close it.
+- **Chat** opens the multi-service chat dock from the toolbar or Studio. Use the right-side Chat button again to close it.
+- **Picture in picture** floats the video on the current page. Use the toolbar button or the command palette action; the same action closes the floating player.
 - **Accounts** is on the new-tab quick links and in Settings. Manage every service from there.
 - **Command palette** opens from the menu or with `Ctrl/⌘ K`.
 - **Downloads** are saved to your normal Downloads folder and listed under the menu → Downloads.
-- **Settings** holds the search engine, startup behavior, accent color, reduce-motion option, Privacy Shield, Accounts and update controls.
+- **Settings** holds the search engine, startup behavior, accent color and custom accent, Compact UI, reduce-motion option, Privacy Shield, Accounts and update controls.
 
 ### Accounts & sign-ins
 
@@ -143,13 +165,22 @@ The hub includes Twitch, YouTube, Kick, Google, Discord, X and TikTok. Each serv
 
 ### Chat dock
 
-Click **Chat** in the toolbar, or click **Dock chat** in Studio.
+Click **Chat** in the toolbar, or **Dock chat** in Studio. Add up to four chats from **Twitch**, **Kick** and **YouTube**:
 
-Enter your Twitch channel and press **Load**. Reading Twitch chat works without an account. To send messages, sign in to Twitch — the chat dock shares the same browser session as your tabs, so a Twitch login from the Accounts hub or any tab is used by the dock.
+- **Twitch / Kick** — enter a channel name or paste a channel URL.
+- **YouTube** — paste a live video URL or its 11-character video ID. The video's chat must be enabled.
 
-The dock has its own channel field, reload button and open-in-tab button. Twitch may show its cookie/consent controls the first time; those belong to Twitch. The current channel setting is shared with Studio's Twitch chat shortcut.
+Each chat has its own reload, open-in-tab and remove buttons, and the dock header reloads every chat at once. Chats share the same browser session as your tabs, so signing in under Accounts is enough to send messages. Each service loads its own chat page, so its cookie/consent prompts still apply. Reading generally works without signing in; sending messages uses the service's login.
 
-This first chat dock release is Twitch-only. It can sit beside the Studio panel; opening one replaces the other on the right rather than squeezing both onto the screen.
+The dock panel and Studio share the right sidebar; opening one replaces the other rather than squeezing both onto the screen.
+
+### Picture-in-picture
+
+The toolbar's picture-in-picture button floats the video on the current page, including video players inside frames. You can also run **Picture in picture** from the command palette. The same action closes the floating player. Sites that disable picture-in-picture cannot be floated.
+
+### Appearance and layout
+
+Settings → Appearance has the four accent presets plus a **Custom accent** colour picker, a **Reduce motion** switch and **Compact UI**. Compact UI shortens the tab bar and toolbar. Pixel's interface is dark-only.
 
 ### Command palette
 
@@ -157,7 +188,7 @@ Press `Ctrl/⌘ K` or choose **Command palette** from the menu.
 
 Start typing to filter open tabs, actions, history and bookmarks. You can also type a URL or search phrase; the last result opens the address or searches with your chosen engine. Use `↑`/`↓` to move, `↵` to run, `Esc` to dismiss, and `Tab`/`Shift Tab` to cycle. Closing the palette with `Esc` returns focus to the page (or the new-tab search when a new tab is focused).
 
-Actions include the Studio, chat dock, Stage, Accounts, history, bookmarks, downloads, split view, settings, update checks and tab tools. History and bookmark results open in a new tab.
+Actions include the Studio, chat dock, Stage, picture-in-picture, Accounts, history, bookmarks, downloads, split view, settings, update checks and tab tools. History and bookmark results open in a new tab.
 
 ### Alert Studio 2.0
 
@@ -284,13 +315,14 @@ Under the hood:
 
 ## Current limits
 
-Pixel is a focused v0.3.0 release, not a Chromium replacement. A few honest notes:
+Pixel is a focused v0.4.0 release, not a Chromium replacement. A few honest notes:
 
 - **No extensions or Chrome Web Store support.**
 - **No built-in password manager or cross-device sync.** Accounts are service sessions stored locally; there is no Pixel cloud account.
-- **DRM video needs VMP signing.** Pixel loads Google's Widevine CDM through castLabs ECS; tagged releases are VMP-signed. Development builds not signed through EVS can still use test license servers but may be refused by Netflix and other production services. Linux does not use VMP but still needs a Widevine-capable Linux setup.
-- **Sites still own browser compatibility.** Google auth and Facebook sign-in use Electron's embedded browser identity; other sites get a Chrome-shaped identity. These platforms use private risk checks, so a site can still reject Pixel or ask for another browser. Sessions that a service stamps with an expiry do persist locally; purely session-scoped cookies follow the site's own rules.
-- **The chat dock is Twitch-only.** Kick/YouTube chat and multi-chat layouts are not in this release. Reading Twitch chat does not require an account; sending messages does.
+- **DRM video needs VMP signing.** Pixel loads Google's Widevine CDM through castLabs ECS; tagged releases are VMP-signed. Development builds not signed through EVS can still use test license servers but may be refused by Netflix and other production services. Netflix gets Pixel's native Electron identity and a Privacy Shield scriptlet exception, but Netflix's license server still decides whether a client may play a title. Linux does not use VMP but still needs a Widevine-capable Linux setup.
+- **Sites still own browser compatibility.** Google auth, Facebook sign-in and Netflix use Electron's embedded/native identity; other sites get a Chrome-shaped identity. These platforms use private risk checks, so a site can still reject Pixel or ask for another browser. Sessions that a service stamps with an expiry do persist locally; purely session-scoped cookies follow the site's own rules.
+- **The chat dock holds up to four chats.** Twitch and Kick accept channel names; YouTube needs a live video URL or ID with chat enabled. Each chat loads the service's own page, so its login and consent rules still apply.
+- **Picture-in-picture depends on the site.** Players that disable it, or hide video somewhere Pixel cannot reach, cannot be floated.
 - **Now playing and alerts are still local.** Now playing is manual. Alerts can be triggered from Studio or the local API and now queue, sound and show a recent feed, but Pixel is not subscribed to Twitch/YouTube/Kick platform events.
 - **macOS automatic updates need signing.** Current Mac test builds are ad-hoc signed, not notarized, and use a direct DMG download with manual drag-install. Windows NSIS installers and Linux AppImages are set up for in-app updates. Portable ZIP/tar.gz builds are manual.
 - **System audio capture** while screen sharing is only available through Electron's Windows loopback path. Video screen-sharing works on all three platforms; on macOS/Linux the shared stream is video-only.
@@ -298,7 +330,7 @@ Pixel is a focused v0.3.0 release, not a Chromium replacement. A few honest note
 - **Overlays and Stage need Pixel running.** The overlay server is part of the app, not a cloud service.
 - **Single browser window.** Tabs and split view live in one window.
 
-If you want to take it further, the natural next steps are platform event alerts, Kick/YouTube chat in the dock, a real now-playing connector, extension support via Electron's Chrome extension APIs, and signed/notarized Mac releases that enable fully automatic macOS updates.
+If you want to take it further, the natural next steps are platform event alerts, a real now-playing connector, extension support via Electron's Chrome extension APIs, more theme options, and signed/notarized Mac releases that enable fully automatic macOS updates.
 
 ## Credits
 

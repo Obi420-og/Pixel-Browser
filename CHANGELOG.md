@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.4.0 — 2026-12-28
+
+### Streaming and chat
+- Added a multi-chat dock for Twitch, Kick and YouTube. Add up to four chats, reload one or all, open any chat in a tab, and remove chats individually.
+- YouTube chats accept a live video URL or an 11-character video ID; Twitch and Kick accept channel names or channel URLs.
+- Existing Twitch channel settings migrate into the new chat source list automatically.
+
+### Browser
+- Added Picture-in-Picture from the toolbar and command palette. It finds videos in top-level pages and iframes, and the same action closes the floating player.
+
+### Appearance
+- Added a custom accent colour picker. Pixel derives a matching secondary colour and applies the pair across buttons, links and highlights.
+- Added Compact UI to shorten the tab bar and toolbar for more page room.
+
+### Netflix and DRM
+- Privacy Shield now skips scriptlet injection on Netflix, fixing the NSES-UHX "Something went wrong" page crash that was stopping the shows page from loading.
+- Netflix site and CDN hosts now use the runtime's native Electron identity, avoiding the Chrome-UA/DRM mismatch that can make Netflix reject playback.
+- Kept network tracker blocking on Netflix while skipping the broken scriptlets.
+
+### Other
+- Updated README, screenshots and release notes for 0.4.0.
+
 ## 0.3.0 — 2026-12-27
 
 ### Browser compatibility

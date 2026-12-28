@@ -7,6 +7,7 @@ import {
   House,
   MessageSquare,
   MonitorUp,
+  PictureInPicture2,
   RotateCw,
   X,
 } from 'lucide-react';
@@ -32,6 +33,7 @@ interface ToolbarProps {
   onNavigate: (url: string) => void;
   onToggleBookmark: () => void;
   onOpenShield: () => void;
+  onTogglePictureInPicture: () => void;
   onOpenSplit: () => void;
   onOpenStage: () => void;
   onToggleChat: () => void;
@@ -58,6 +60,7 @@ export function Toolbar({
   onNavigate,
   onToggleBookmark,
   onOpenShield,
+  onTogglePictureInPicture,
   onOpenSplit,
   onOpenStage,
   onToggleChat,
@@ -130,6 +133,16 @@ export function Toolbar({
       />
 
       <div className="toolbar-cluster">
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onTogglePictureInPicture}
+          disabled={!isWeb}
+          title="Picture in picture"
+          aria-label="Picture in picture"
+        >
+          <PictureInPicture2 size={18} />
+        </button>
         <button
           type="button"
           id="pixel-split-button"

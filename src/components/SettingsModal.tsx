@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import type { AppInfo, OverlayInfo, Settings, ShieldStats, UpdateState } from '../types';
 import { ACCENTS, SEARCH_ENGINES } from '../lib/navigation';
+import { accentColorsFromHex } from '../lib/colors';
 import { PixelMark, Wordmark } from './Logo';
 import { AccountsPanel } from './AccountsPanel';
 
@@ -115,6 +116,7 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [clearing, setClearing] = useState(false);
+  const customAccentColors = accentColorsFromHex(settings.customAccent || '#8b5cf6');
 
   useEffect(() => {
     if (open) setTab(initialTab);
@@ -189,7 +191,7 @@ export function SettingsModal({
             })}
           </nav>
           <div className="settings-nav-foot">
-            <span>Version {appInfo?.version || '0.3.0'}</span>
+            <span>Version {appInfo?.version || '0.4.0'}</span>
             <span className="free-badge">FREE FOREVER</span>
           </div>
         </aside>
@@ -294,8 +296,8 @@ export function SettingsModal({
                       <button
                         key={accent.id}
                         type="button"
-                        className={`accent-card ${settings.accent === accent.id ? 'is-selected' : ''}`}
-                        onClick={() => onSettingsChange({ accent: accent.id })}
+                        className={`accent-card ${settings.accent === accent.id && !settings.customAccent ? 'is-selected' : ''}`}
+                        onClick={() => onSettingsChange({ accent: accent.id, customAccent: '' })}
                         title={accent.label}
                       >
                         <span
@@ -305,13 +307,42 @@ export function SettingsModal({
                           }}
                         />
                         <span>{accent.label}</span>
-                        {settings.accent === accent.id && (
+                        {settings.accent === accent.id && !settings.customAccent && (
                           <span className="accent-check">
                             <Check size={12} />
                           </span>
                         )}
                       </button>
                     ))}
+                  </div>
+                  <div className={`accent-custom-row ${settings.customAccent ? 'is-selected' : ''}`}>
+                    <label className="accent-custom-picker" title="Choose a custom accent colour">
+                      <input
+                        type="color"
+                        value={customAccentColors.accent}
+                        onChange={(event) => onSettingsChange({ customAccent: event.target.value })}
+                        aria-label="Custom accent colour"
+                      />
+                      <span
+                        className="accent-custom-preview"
+                        style={{
+                          background: `linear-gradient(135deg, ${customAccentColors.accent}, ${customAccentColors.accent2})`,
+                        }}
+                      />
+                    </label>
+                    <div className="accent-custom-copy">
+                      <strong>Custom accent</strong>
+                      <p>Pick your own colour for buttons, links and highlights.</p>
+                    </div>
+                    {settings.customAccent && (
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={() => onSettingsChange({ customAccent: '' })}
+                      >
+                        Use a preset
+                      </button>
+                    )}
                   </div>
                 </section>
 
@@ -324,6 +355,18 @@ export function SettingsModal({
                     checked={settings.reduceMotion}
                     onChange={(reduceMotion) => onSettingsChange({ reduceMotion })}
                     label="Reduce motion"
+                  />
+                </section>
+
+                <section className="settings-group settings-toggle-row">
+                  <div>
+                    <h3>Compact UI</h3>
+                    <p>Shorter tabs and a slimmer toolbar give pages more room.</p>
+                  </div>
+                  <SettingsSwitch
+                    checked={settings.compactMode}
+                    onChange={(compactMode) => onSettingsChange({ compactMode })}
+                    label="Compact UI"
                   />
                 </section>
 
@@ -385,6 +428,10 @@ export function SettingsModal({
                       <strong>{shieldStats.blocked.toLocaleString()}</strong>
                     </div>
                   </div>
+                  <p className="shield-compat-note">
+                    <strong>Netflix compatibility.</strong> Scriptlet injection is paused on Netflix
+                    so its player can load; network tracker blocking stays on.
+                  </p>
                   {shieldStats.error && (
                     <p className="settings-error">Shield could not load: {shieldStats.error}</p>
                   )}
@@ -423,14 +470,15 @@ export function SettingsModal({
               <>
                 <section className="settings-group">
                   <div className="settings-group-head">
-                    <h3>Twitch channel</h3>
+                    <h3>Default Twitch channel</h3>
                     <p>
-                      Used by Studio&apos;s chat shortcuts and the docked chat. Reading chat works
-                      without an account; sign in under Accounts to send messages.
+                      Used by Studio&apos;s chat shortcuts. The docked Chat panel can hold multiple
+                      Twitch, Kick and YouTube chats. Reading works without an account; sign in
+                      under Accounts to send messages.
                     </p>
                   </div>
                   <label className="field">
-                    <span>Channel name</span>
+                    <span>Twitch channel</span>
                     <input
                       className="input"
                       value={settings.twitchChannel}
@@ -526,7 +574,7 @@ export function SettingsModal({
                 <div className="about-stats">
                   <div>
                     <span>VERSION</span>
-                    <strong>{appInfo?.version || '0.3.0'}</strong>
+                    <strong>{appInfo?.version || '0.4.0'}</strong>
                   </div>
                   <div>
                     <span>LICENSE</span>

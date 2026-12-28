@@ -2,6 +2,13 @@ export type SearchEngine = 'duckduckgo' | 'google' | 'brave' | 'startpage' | 'yo
 export type Accent = 'violet' | 'cyan' | 'pink' | 'lime';
 export type StartupMode = 'restore' | 'newtab';
 export type AlertSound = 'none' | 'chime' | 'pop' | 'riser';
+export type ChatProvider = 'twitch' | 'kick' | 'youtube';
+
+export interface ChatSource {
+  id: string;
+  provider: ChatProvider;
+  target: string;
+}
 export type UpdateStatus =
   | 'idle'
   | 'checking'
@@ -73,9 +80,12 @@ export interface Settings {
   searchEngine: SearchEngine;
   startup: StartupMode;
   accent: Accent;
+  customAccent: string;
+  compactMode: boolean;
   reduceMotion: boolean;
   shieldEnabled: boolean;
   twitchChannel: string;
+  chatSources: ChatSource[];
   onboardingDone: boolean;
 }
 
@@ -217,6 +227,9 @@ export interface PixelAPI {
   getShieldStats: () => Promise<ShieldStats>;
   setShieldEnabled: (enabled: boolean) => Promise<ShieldStats>;
   openStage: (url: string) => Promise<{ ok: boolean }>;
+  togglePictureInPicture: (
+    webContentsId: number,
+  ) => Promise<{ ok: boolean; action?: 'opened' | 'closed'; error?: string }>;
   getDownloads: () => Promise<DownloadRecord[]>;
   openDownload: (id: string) => Promise<{ ok: boolean; error?: string }>;
   showDownload: (id: string) => Promise<{ ok: boolean }>;
