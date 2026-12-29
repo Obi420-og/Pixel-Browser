@@ -191,7 +191,7 @@ export function SettingsModal({
             })}
           </nav>
           <div className="settings-nav-foot">
-            <span>Version {appInfo?.version || '0.4.0'}</span>
+            <span>Version {appInfo?.version || '0.5.0'}</span>
             <span className="free-badge">FREE FOREVER</span>
           </div>
         </aside>
@@ -574,7 +574,7 @@ export function SettingsModal({
                 <div className="about-stats">
                   <div>
                     <span>VERSION</span>
-                    <strong>{appInfo?.version || '0.4.0'}</strong>
+                    <strong>{appInfo?.version || '0.5.0'}</strong>
                   </div>
                   <div>
                     <span>LICENSE</span>

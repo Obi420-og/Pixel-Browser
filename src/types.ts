@@ -65,6 +65,52 @@ export interface ClosedTab {
   closedAt: number;
 }
 
+export interface Note {
+  id: string;
+  title: string;
+  body: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface WorkspaceTab {
+  url: string;
+  title: string;
+  favicon: string;
+  pinned: boolean;
+  muted: boolean;
+}
+
+export interface Workspace {
+  id: string;
+  name: string;
+  tabs: WorkspaceTab[];
+  activeIndex: number;
+  splitIndex: number | null;
+  savedAt: number;
+}
+
+export interface MediaTabState {
+  tabId: string;
+  audible: boolean;
+  playing: boolean;
+  title: string;
+  artist: string;
+  pageTitle: string;
+}
+
+export interface ActiveAudioTab {
+  tabId: string;
+  title: string;
+  artist: string;
+  pageTitle: string;
+  favicon: string;
+  url: string;
+  muted: boolean;
+  audible: boolean;
+  playing: boolean;
+}
+
 export interface DownloadRecord {
   id: string;
   filename: string;
@@ -83,6 +129,7 @@ export interface Settings {
   customAccent: string;
   compactMode: boolean;
   reduceMotion: boolean;
+  autoNowPlaying: boolean;
   shieldEnabled: boolean;
   twitchChannel: string;
   chatSources: ChatSource[];
@@ -149,6 +196,9 @@ export interface AppData {
   closedTabs: ClosedTab[];
   bookmarks: Bookmark[];
   history: HistoryEntry[];
+  notes: Note[];
+  workspaces: Workspace[];
+  activeWorkspaceId: string | null;
   settings: Settings;
   studio: StudioState;
 }
@@ -198,6 +248,7 @@ export interface PixelWebview extends HTMLElement {
   setAudioMuted(muted: boolean): void;
   isAudioMuted(): boolean;
   isCurrentlyAudible(): boolean;
+  executeJavaScript(code: string, userGesture?: boolean): Promise<unknown>;
   setZoomFactor(factor: number): void;
   getZoomFactor(): number;
   focus(): void;
@@ -230,6 +281,10 @@ export interface PixelAPI {
   togglePictureInPicture: (
     webContentsId: number,
   ) => Promise<{ ok: boolean; action?: 'opened' | 'closed'; error?: string }>;
+  capturePage: (
+    webContentsId: number,
+    title: string,
+  ) => Promise<{ ok: boolean; filePath?: string; fileName?: string; directory?: string; location?: string; copied?: boolean; error?: string }>;
   getDownloads: () => Promise<DownloadRecord[]>;
   openDownload: (id: string) => Promise<{ ok: boolean; error?: string }>;
   showDownload: (id: string) => Promise<{ ok: boolean }>;

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.5.0 — 2026-12-29
+
+### Creator desk
+- Added a Creator Desk sidebar with Notes and Workspaces tabs.
+- Notes support multiple local, autosaving notes; inserting the active page as a Markdown link; capturing selected page text as a quote; and copying a note to the clipboard.
+- Workspaces save named tab sets and switch between them. Pixel saves the current tabs back to the active workspace before switching, keeps a "Previous session" snapshot when no workspace is active, and restores pinned/muted tabs, active tab and split view.
+- Saved workspaces can also be opened from the command palette.
+
+### Page capture
+- Added a toolbar camera button, File menu item and command palette action to capture the visible page.
+- Captures are saved as PNG in Pictures/Pixel Captures, falling back to Downloads and then Pixel's data folder, and copied to the clipboard.
+
+### Audio
+- Added Auto Now Playing in Studio. It follows the media session of a tab playing audio, fills Track and Artist, and updates the now-playing overlay.
+- Added an Active audio deck that lists tabs playing audio with their current title and artist, lets you switch to a tab, mute/unmute it, and shows a speaker indicator on audible tabs.
+
+### Data and docs
+- Notes and workspaces are persisted in Pixel's local state; auto now playing is off by default.
+- Updated README, changelog and screenshots for 0.5.0.
+
 ## 0.4.0 — 2026-12-28
 
 ### Streaming and chat

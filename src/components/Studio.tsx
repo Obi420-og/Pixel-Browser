@@ -1,4 +1,5 @@
 import {
+  AudioLines,
   BellRing,
   Clapperboard,
   Copy,
@@ -12,11 +13,13 @@ import {
   Target,
   UserRound,
   Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { OverlayInfo, RecentAlert, Settings, StudioState } from '../types';
+import type { ActiveAudioTab, OverlayInfo, RecentAlert, Settings, StudioState } from '../types';
 import { formatDuration, formatRelativeTime, liveElapsed } from '../lib/format';
+import { hostOf } from '../lib/navigation';
 import { ALERT_SOUND_OPTIONS, playAlertSound } from '../lib/alertSound';
 import { useNow } from '../lib/hooks';
 import { SEARCH_ENGINES } from '../lib/navigation';
@@ -25,6 +28,7 @@ import {
   normalizeTwitchChannel,
   twitchChatUrl,
 } from '../lib/twitch';
+import { SiteIcon } from './SiteIcon';
 
 interface StudioProps {
   studio: StudioState;
@@ -36,6 +40,9 @@ interface StudioProps {
   onOpenUrl: (url: string) => void;
   onOpenChatDock: () => void;
   onOpenAccounts: () => void;
+  audioTabs: ActiveAudioTab[];
+  onActivateTab: (tabId: string) => void;
+  onToggleTabMute: (tabId: string) => void;
   recentAlerts: RecentAlert[];
   onClearRecentAlerts: () => void;
   onCopy: (text: string, message: string) => void;
@@ -233,6 +240,9 @@ export function Studio({
   onOpenUrl,
   onOpenChatDock,
   onOpenAccounts,
+  audioTabs,
+  onActivateTab,
+  onToggleTabMute,
   recentAlerts,
   onClearRecentAlerts,
   onCopy,
@@ -491,12 +501,30 @@ export function Studio({
             />
           }
         >
+          <div className="now-playing-auto-row">
+            <div className="now-playing-auto-copy">
+              <strong>Auto now playing</strong>
+              <span>
+                {settings.autoNowPlaying
+                  ? audioTabs.length
+                    ? `Reading ${audioTabs.length} playing tab${audioTabs.length === 1 ? '' : 's'}`
+                    : 'Waiting for a tab to play media'
+                  : 'Manual mode'}
+              </span>
+            </div>
+            <Switch
+              checked={settings.autoNowPlaying}
+              label="Auto now playing from tabs"
+              onChange={(autoNowPlaying) => onSettingsChange({ autoNowPlaying })}
+            />
+          </div>
           <label className="field">
             <span>Track</span>
             <input
               className="input"
               value={studio.nowPlaying.title}
               maxLength={140}
+              disabled={settings.autoNowPlaying}
               onChange={(event) =>
                 onStudioChange({
                   ...studio,
@@ -512,6 +540,7 @@ export function Studio({
               className="input"
               value={studio.nowPlaying.artist}
               maxLength={140}
+              disabled={settings.autoNowPlaying}
               onChange={(event) =>
                 onStudioChange({
                   ...studio,
@@ -521,7 +550,58 @@ export function Studio({
               placeholder="Artist"
             />
           </label>
-          <p className="studio-hint">The now playing card hides automatically when the track field is empty.</p>
+          <p className="studio-hint">
+            {settings.autoNowPlaying
+              ? 'Track titles come from the media session of a tab that is playing audio. Turn the switch off to edit manually.'
+              : 'The now playing card hides automatically when the track field is empty. Turn on Auto now playing to follow your tabs.'}
+          </p>
+        </Panel>
+
+        <Panel
+          title="Active audio"
+          icon={<AudioLines size={16} />}
+          action={
+            <span className="audio-count">
+              {audioTabs.length} playing
+            </span>
+          }
+        >
+          {audioTabs.length === 0 ? (
+            <p className="studio-hint">
+              No tabs are playing audio right now. Start a video, stream or playlist and it will
+              appear here with a quick mute button.
+            </p>
+          ) : (
+            <div className="audio-tab-list">
+              {audioTabs.map((tab) => (
+                <div key={tab.tabId} className="audio-tab-row">
+                  <button
+                    type="button"
+                    className="audio-tab-main"
+                    onClick={() => onActivateTab(tab.tabId)}
+                    title={`Switch to ${tab.title}`}
+                  >
+                    <span className="audio-tab-favicon">
+                      <SiteIcon favicon={tab.favicon} size={16} />
+                    </span>
+                    <span className="audio-tab-copy">
+                      <strong>{tab.title}</strong>
+                      <small>{tab.artist || tab.pageTitle || hostOf(tab.url)}</small>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`icon-button small audio-tab-mute ${tab.muted ? 'is-muted' : ''}`}
+                    onClick={() => onToggleTabMute(tab.tabId)}
+                    aria-label={tab.muted ? `Unmute ${tab.title}` : `Mute ${tab.title}`}
+                    title={tab.muted ? 'Unmute tab' : 'Mute tab'}
+                  >
+                    {tab.muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </Panel>
 
         <Panel

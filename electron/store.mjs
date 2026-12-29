@@ -66,6 +66,60 @@ function normalizeState(raw) {
         }))
     : [];
 
+  const notes = Array.isArray(raw.notes)
+    ? raw.notes
+        .filter((note) => note && typeof note === 'object')
+        .slice(0, 100)
+        .map((note) => {
+          const createdAt = Number(note.createdAt) || Date.now();
+          return {
+            id: String(note.id ?? randomUUID()),
+            title: String(note.title ?? '').slice(0, 160),
+            body: String(note.body ?? '').slice(0, 50000),
+            createdAt,
+            updatedAt: Number(note.updatedAt) || createdAt,
+          };
+        })
+    : [];
+
+  const workspaces = Array.isArray(raw.workspaces)
+    ? raw.workspaces
+        .filter((workspace) => workspace && typeof workspace === 'object' && Array.isArray(workspace.tabs))
+        .slice(0, 40)
+        .map((workspace) => {
+          const tabs = workspace.tabs
+            .filter((tab) => tab && typeof tab.url === 'string' && /^https?:\/\//i.test(tab.url))
+            .slice(0, 60)
+            .map((tab) => ({
+              url: tab.url,
+              title: String(tab.title ?? tab.url).slice(0, 300),
+              favicon: typeof tab.favicon === 'string' ? tab.favicon : '',
+              pinned: Boolean(tab.pinned),
+              muted: Boolean(tab.muted),
+            }));
+          const maxIndex = Math.max(0, tabs.length - 1);
+          const activeIndex = Number.isInteger(workspace.activeIndex)
+            ? Math.min(maxIndex, Math.max(0, workspace.activeIndex))
+            : 0;
+          const splitIndex = Number.isInteger(workspace.splitIndex)
+            ? Math.min(maxIndex, Math.max(0, workspace.splitIndex))
+            : null;
+          return {
+            id: String(workspace.id ?? randomUUID()),
+            name: String(workspace.name ?? 'Workspace').trim().slice(0, 60) || 'Workspace',
+            tabs,
+            activeIndex,
+            splitIndex: splitIndex === activeIndex ? null : splitIndex,
+            savedAt: Number(workspace.savedAt) || Date.now(),
+          };
+        })
+    : [];
+  const activeWorkspaceId =
+    typeof raw.activeWorkspaceId === 'string' &&
+    workspaces.some((workspace) => workspace.id === raw.activeWorkspaceId)
+      ? raw.activeWorkspaceId
+      : null;
+
   const downloads = Array.isArray(raw.downloads)
     ? raw.downloads
         .filter((item) => item && typeof item.filename === 'string' && typeof item.path === 'string')
@@ -93,6 +147,9 @@ function normalizeState(raw) {
     bookmarks,
     history,
     downloads,
+    notes,
+    workspaces,
+    activeWorkspaceId,
     settings: normalizeSettings(raw.settings),
     studio: normalizeStudio(raw.studio),
   };

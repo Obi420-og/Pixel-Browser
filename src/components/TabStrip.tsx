@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { LoaderCircle, Plus, VolumeX, X } from 'lucide-react';
+import { LoaderCircle, Plus, Volume2, VolumeX, X } from 'lucide-react';
 import type { StudioState, Tab } from '../types';
 import { formatDuration, liveElapsed } from '../lib/format';
 import { useNow } from '../lib/hooks';
@@ -10,6 +10,7 @@ interface TabStripProps {
   tabs: Tab[];
   activeTabId: string;
   splitTabId: string | null;
+  audibleTabIds: Set<string>;
   live: StudioState['live'];
   onSelectTab: (id: string) => void;
   onCloseTab: (id: string) => void;
@@ -23,6 +24,7 @@ export function TabStrip({
   tabs,
   activeTabId,
   splitTabId,
+  audibleTabIds,
   live,
   onSelectTab,
   onCloseTab,
@@ -108,10 +110,16 @@ export function TabStrip({
                 <>
                   <span className="tab-title">{title}</span>
                   {isSplit && <span className="tab-split-dot" title="Open in split view" />}
-                  {tab.muted && (
+                  {tab.muted ? (
                     <span className="tab-muted-icon" title="Tab is muted">
                       <VolumeX size={12} />
                     </span>
+                  ) : (
+                    audibleTabIds.has(tab.id) && (
+                      <span className="tab-audio-icon" title="Tab is playing audio">
+                        <Volume2 size={12} />
+                      </span>
+                    )
                   )}
                   <button
                     type="button"

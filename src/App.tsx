@@ -8,6 +8,7 @@ import {
 } from 'react';
 import {
   Bookmark as BookmarkIcon,
+  Camera,
   Check,
   Clapperboard,
   Columns2,
@@ -16,8 +17,11 @@ import {
   Download,
   History as HistoryIcon,
   Info,
+  LayoutGrid,
   MessageSquare,
   MonitorUp,
+  Music2,
+  NotebookPen,
   PictureInPicture2,
   Pin,
   PinOff,
@@ -37,9 +41,13 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type {
+  ActiveAudioTab,
   AppData,
   AppInfo,
   DownloadRecord,
+  MediaTabState,
+  Note,
+  Workspace,
   HistoryEntry,
   NewTabPayload,
   OverlayInfo,
@@ -62,6 +70,11 @@ import { NewTab } from './components/NewTab';
 import { WebPane } from './components/WebPane';
 import { Studio } from './components/Studio';
 import { ChatDock } from './components/ChatDock';
+import {
+  DeskPanel,
+  type SelectionCapture,
+  type WorkspaceResult,
+} from './components/DeskPanel';
 import { CommandPalette, type CommandEntry } from './components/CommandPalette';
 import { UpdateBanner } from './components/UpdateBanner';
 import { FindBar } from './components/FindBar';
@@ -157,9 +170,88 @@ function serializeData(data: AppData) {
     closedTabs: data.closedTabs,
     bookmarks: data.bookmarks,
     history: data.history,
+    notes: data.notes,
+    workspaces: data.workspaces,
+    activeWorkspaceId: data.activeWorkspaceId,
     settings: data.settings,
     studio: data.studio,
   };
+}
+
+const MEDIA_SCRIPT = `(() => {
+  const media = Array.from(document.querySelectorAll('audio, video'));
+  const playing = media.some(
+    (item) => !item.paused && !item.ended && item.readyState > 2,
+  );
+  const metadata = navigator.mediaSession && navigator.mediaSession.metadata;
+  return {
+    playing,
+    title: metadata && metadata.title ? String(metadata.title) : '',
+    artist: metadata && metadata.artist ? String(metadata.artist) : '',
+    pageTitle: document.title || '',
+  };
+})()`;
+
+function cleanMediaTitle(value: string): string {
+  return String(value || '')
+    .replace(/\s*[|\-–—]\s*(YouTube|Twitch|Netflix|Spotify|SoundCloud|Vimeo|Dailymotion|Kick)\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 160);
+}
+
+function snapshotTabsForWorkspace(
+  tabs: Tab[],
+  activeTabId: string,
+  splitTabId: string | null,
+): Pick<Workspace, 'tabs' | 'activeIndex' | 'splitIndex'> {
+  const webTabs = tabs.filter((tab) => tab.kind === 'web').slice(0, 60);
+  const activeIndex = Math.max(
+    0,
+    webTabs.findIndex((tab) => tab.id === activeTabId),
+  );
+  const splitIndexRaw = webTabs.findIndex((tab) => tab.id === splitTabId);
+  return {
+    tabs: webTabs.map((tab) => ({
+      url: tab.url,
+      title: tab.title,
+      favicon: tab.favicon,
+      pinned: tab.pinned,
+      muted: tab.muted,
+    })),
+    activeIndex: webTabs.length ? Math.min(activeIndex, webTabs.length - 1) : 0,
+    splitIndex: splitIndexRaw >= 0 ? splitIndexRaw : null,
+  };
+}
+
+function tabsFromWorkspace(workspace: Workspace): {
+  tabs: Tab[];
+  activeTabId: string;
+  splitTabId: string | null;
+} | null {
+  if (!workspace.tabs.length) return null;
+  const created = workspace.tabs.map((saved) => {
+    const tab = createTab({ url: saved.url, title: saved.title, favicon: saved.favicon });
+    return { ...tab, pinned: saved.pinned, muted: saved.muted };
+  });
+  const ordered = sortPinned(created);
+  const active = ordered[workspace.activeIndex] || ordered[0];
+  const split = workspace.splitIndex !== null ? ordered[workspace.splitIndex] || null : null;
+  return {
+    tabs: ordered,
+    activeTabId: active.id,
+    splitTabId: split && split.id !== active.id ? split.id : null,
+  };
+}
+
+function uniqueWorkspaceName(workspaces: Workspace[], base: string): string {
+  const names = new Set(workspaces.map((workspace) => workspace.name.toLowerCase()));
+  if (!names.has(base.toLowerCase())) return base;
+  for (let index = 2; index < 1000; index += 1) {
+    const candidate = `${base} ${index}`;
+    if (!names.has(candidate.toLowerCase())) return candidate;
+  }
+  return `${base} ${Date.now()}`;
 }
 
 function MenuButton({
@@ -228,7 +320,8 @@ export default function App() {
     blocked: 0,
     error: null,
   });
-  const [sidebarView, setSidebarView] = useState<'studio' | 'chat' | null>(null);
+  const [sidebarView, setSidebarView] = useState<'studio' | 'chat' | 'desk' | null>(null);
+  const [mediaState, setMediaState] = useState<Record<string, MediaTabState>>({});
   const [popover, setPopover] = useState<PopoverState | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('general');
@@ -247,6 +340,9 @@ export default function App() {
   const [onboardingOpen, setOnboardingOpen] = useState(false);
 
   const webviewsRef = useRef(new Map<string, PixelWebview>());
+  const mediaStateRef = useRef<Record<string, MediaTabState>>({});
+  mediaStateRef.current = mediaState;
+  const mediaPollingRef = useRef(false);
   const updateEventRef = useRef(false);
   const toastTimerRef = useRef<number | null>(null);
   const previousDownloadIdsRef = useRef(new Set<string>());
@@ -263,6 +359,44 @@ export default function App() {
     if (!data || !data.splitTabId) return null;
     return data.tabs.find((tab) => tab.id === data.splitTabId && tab.id !== data.activeTabId) || null;
   }, [data]);
+
+  const audioTabs = useMemo<ActiveAudioTab[]>(() => {
+    if (!data) return [];
+    const list: ActiveAudioTab[] = [];
+    for (const tab of data.tabs) {
+      if (tab.kind !== 'web') continue;
+      const media = mediaState[tab.id];
+      if (!media || (!media.audible && !media.playing)) continue;
+      const title =
+        media.title.trim() ||
+        cleanMediaTitle(media.pageTitle || tab.title) ||
+        tab.title ||
+        hostOf(tab.url);
+      const artist = media.artist.trim();
+      if (!title && !artist) continue;
+      list.push({
+        tabId: tab.id,
+        title,
+        artist,
+        pageTitle: media.pageTitle || tab.title,
+        favicon: tab.favicon,
+        url: tab.url,
+        muted: tab.muted,
+        audible: media.audible,
+        playing: media.playing,
+      });
+    }
+    const activeId = data.activeTabId;
+    return [
+      ...list.filter((item) => item.tabId === activeId),
+      ...list.filter((item) => item.tabId !== activeId),
+    ];
+  }, [data?.activeTabId, data?.tabs, mediaState]);
+
+  const audibleTabIds = useMemo(
+    () => new Set(audioTabs.filter((tab) => tab.audible).map((tab) => tab.tabId)),
+    [audioTabs],
+  );
 
   const platform = window.pixel?.platform || 'web';
   const mac = platform === 'darwin';
@@ -332,6 +466,14 @@ export default function App() {
           closedTabs: Array.isArray(raw.closedTabs) ? raw.closedTabs : [],
           bookmarks: Array.isArray(raw.bookmarks) ? raw.bookmarks : [],
           history: Array.isArray(raw.history) ? raw.history : [],
+          notes: Array.isArray(raw.notes) ? raw.notes : [],
+          workspaces: Array.isArray(raw.workspaces) ? raw.workspaces : [],
+          activeWorkspaceId:
+            typeof raw.activeWorkspaceId === 'string' &&
+            Array.isArray(raw.workspaces) &&
+            raw.workspaces.some((workspace) => workspace.id === raw.activeWorkspaceId)
+              ? raw.activeWorkspaceId
+              : null,
           settings: raw.settings,
           studio: raw.studio,
         };
@@ -1165,6 +1307,14 @@ export default function App() {
       setSidebarView((view) => (view === 'chat' ? null : 'chat'));
       return;
     }
+    if (action === 'toggle-desk') {
+      toggleDesk();
+      return;
+    }
+    if (action === 'capture-page') {
+      void capturePageScreenshot();
+      return;
+    }
     if (action === 'open-accounts') {
       openSettings('accounts');
       return;
@@ -1400,6 +1550,220 @@ export default function App() {
     setPopover(null);
   };
 
+  const toggleDesk = () => {
+    setSidebarView((view) => (view === 'desk' ? null : 'desk'));
+    setPopover(null);
+  };
+
+  const updateNotes = (notes: Note[]) => {
+    setData((prev) => (prev ? { ...prev, notes } : prev));
+  };
+
+  const readActiveSelection = async (): Promise<SelectionCapture | null> => {
+    const tab = getActiveTab();
+    if (!tab || tab.kind !== 'web') return null;
+    const webview = getActiveWebview();
+    if (!webview) return null;
+    try {
+      const raw = await webview.executeJavaScript(
+        `(() => { const selection = window.getSelection(); return selection ? selection.toString() : ''; })()`,
+      );
+      const text = String(raw || '').trim().slice(0, 6000);
+      return { title: tab.title || hostOf(tab.url), url: tab.url, text };
+    } catch {
+      return null;
+    }
+  };
+
+  const saveWorkspace = (rawName: string): WorkspaceResult => {
+    const current = dataRef.current;
+    if (!current) return { ok: false, error: 'Pixel is still loading.' };
+    if (current.tabs.filter((tab) => tab.kind === 'web').length === 0) {
+      return { ok: false, error: 'Open at least one web page to save a workspace.' };
+    }
+    const name = rawName.trim().slice(0, 60);
+    if (!name) return { ok: false, error: 'Name this workspace first.' };
+    const snapshot = snapshotTabsForWorkspace(current.tabs, current.activeTabId, current.splitTabId);
+    const existing = current.workspaces.find(
+      (workspace) => workspace.name.toLowerCase() === name.toLowerCase(),
+    );
+    if (existing) {
+      const updated: Workspace = { ...existing, ...snapshot, savedAt: Date.now() };
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              workspaces: prev.workspaces.map((workspace) =>
+                workspace.id === existing.id ? updated : workspace,
+              ),
+              activeWorkspaceId: existing.id,
+            }
+          : prev,
+      );
+      showToast(`Updated workspace “${existing.name}”.`);
+      return { ok: true, name: existing.name, updated: true };
+    }
+    if (current.workspaces.length >= 40) {
+      return { ok: false, error: 'You can keep up to 40 workspaces.' };
+    }
+    const workspace: Workspace = {
+      id: makeId(),
+      name,
+      ...snapshot,
+      savedAt: Date.now(),
+    };
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            workspaces: [workspace, ...prev.workspaces],
+            activeWorkspaceId: workspace.id,
+          }
+        : prev,
+    );
+    showToast(`Saved workspace “${name}”.`);
+    return { ok: true, name };
+  };
+
+  const openWorkspace = (id: string): WorkspaceResult => {
+    const current = dataRef.current;
+    if (!current) return { ok: false, error: 'Pixel is still loading.' };
+    const target = current.workspaces.find((workspace) => workspace.id === id);
+    if (!target) return { ok: false, error: 'That workspace no longer exists.' };
+    if (current.activeWorkspaceId === id) {
+      return { ok: false, error: 'That workspace is already open.' };
+    }
+    const preparedTabs = tabsFromWorkspace(target);
+    if (!preparedTabs) return { ok: false, error: 'That workspace has no tabs.' };
+
+    const currentWebTabs = current.tabs.filter((tab) => tab.kind === 'web');
+    let workspaces = current.workspaces;
+    let previousName: string | null = null;
+    if (currentWebTabs.length > 0) {
+      const snapshot = snapshotTabsForWorkspace(
+        current.tabs,
+        current.activeTabId,
+        current.splitTabId,
+      );
+      if (current.activeWorkspaceId) {
+        const activeWorkspace = workspaces.find(
+          (workspace) => workspace.id === current.activeWorkspaceId,
+        );
+        if (activeWorkspace) {
+          workspaces = workspaces.map((workspace) =>
+            workspace.id === activeWorkspace.id
+              ? { ...workspace, ...snapshot, savedAt: Date.now() }
+              : workspace,
+          );
+          previousName = activeWorkspace.name;
+        }
+      } else {
+        const previousNameUnique = uniqueWorkspaceName(workspaces, 'Previous session');
+        const previousWorkspace: Workspace = {
+          id: makeId(),
+          name: previousNameUnique,
+          ...snapshot,
+          savedAt: Date.now(),
+        };
+        workspaces = [previousWorkspace, ...workspaces];
+        previousName = previousWorkspace.name;
+      }
+    }
+
+    if (findOpen) closeFind();
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            tabs: preparedTabs.tabs,
+            activeTabId: preparedTabs.activeTabId,
+            splitTabId: preparedTabs.splitTabId,
+            workspaces,
+            activeWorkspaceId: target.id,
+          }
+        : prev,
+    );
+    setPopover(null);
+    showToast(
+      previousName
+        ? `Opened “${target.name}”. Current tabs saved to “${previousName}”.`
+        : `Opened “${target.name}”.`,
+    );
+    return { ok: true, name: target.name, previousName };
+  };
+
+  const updateWorkspace = (id: string): WorkspaceResult => {
+    const current = dataRef.current;
+    if (!current) return { ok: false, error: 'Pixel is still loading.' };
+    const workspace = current.workspaces.find((item) => item.id === id);
+    if (!workspace) return { ok: false, error: 'That workspace no longer exists.' };
+    if (current.tabs.filter((tab) => tab.kind === 'web').length === 0) {
+      return { ok: false, error: 'Open at least one web page to update a workspace.' };
+    }
+    const snapshot = snapshotTabsForWorkspace(current.tabs, current.activeTabId, current.splitTabId);
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            workspaces: prev.workspaces.map((item) =>
+              item.id === id ? { ...item, ...snapshot, savedAt: Date.now() } : item,
+            ),
+          }
+        : prev,
+    );
+    showToast(`Updated workspace “${workspace.name}”.`);
+    return { ok: true, name: workspace.name, updated: true };
+  };
+
+  const deleteWorkspace = (id: string) => {
+    const current = dataRef.current;
+    if (!current) return;
+    const workspace = current.workspaces.find((item) => item.id === id);
+    if (!workspace) return;
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            workspaces: prev.workspaces.filter((item) => item.id !== id),
+            activeWorkspaceId: prev.activeWorkspaceId === id ? null : prev.activeWorkspaceId,
+          }
+        : prev,
+    );
+    showToast(`Deleted workspace “${workspace.name}”.`);
+  };
+
+  const capturePageScreenshot = async () => {
+    const current = dataRef.current;
+    if (!current) return;
+    const tab = current.tabs.find((item) => item.id === current.activeTabId) || current.tabs[0];
+    if (!tab || tab.kind !== 'web') {
+      showToast('Open a web page to capture it.');
+      return;
+    }
+    const webview = webviewsRef.current.get(tab.id);
+    if (!webview) {
+      showToast('The page is not ready to capture yet.');
+      return;
+    }
+    try {
+      const result = await window.pixel.capturePage(
+        webview.getWebContentsId(),
+        tab.title || hostOf(tab.url),
+      );
+      if (!result.ok) {
+        showToast(result.error || 'The page could not be captured.');
+        return;
+      }
+      showToast(
+        result.copied
+          ? `Screenshot saved to ${result.location || 'Pixel Captures'} and copied.`
+          : `Screenshot saved to ${result.location || 'Pixel Captures'}.`,
+      );
+    } catch {
+      showToast('The page could not be captured.');
+    }
+  };
+
   const anchorFor = (kind: AnchorKind) => {
     const ids: Record<AnchorKind, string> = {
       main: 'pixel-menu-button',
@@ -1592,6 +1956,88 @@ export default function App() {
   }, [loaded]);
 
   useEffect(() => {
+    if (!loaded) return;
+    let cancelled = false;
+    const poll = async () => {
+      if (mediaPollingRef.current) return;
+      mediaPollingRef.current = true;
+      try {
+        const current = dataRef.current;
+        if (!current) return;
+        const next: Record<string, MediaTabState> = {};
+        for (const tab of current.tabs) {
+          if (tab.kind !== 'web') continue;
+          const webview = webviewsRef.current.get(tab.id);
+          if (!webview) continue;
+          let audible = false;
+          try {
+            audible = Boolean(webview.isCurrentlyAudible());
+          } catch {
+            // Webviews can disappear while iterating.
+          }
+          const known = mediaStateRef.current[tab.id];
+          if (!audible && tab.id !== current.activeTabId && !known) continue;
+          let info: any = null;
+          try {
+            info = await webview.executeJavaScript(MEDIA_SCRIPT);
+          } catch {
+            // The page may be mid-navigation or use an inaccessible frame.
+          }
+          if (cancelled) return;
+          const playing = Boolean(info?.playing) || audible;
+          if (!audible && !playing) continue;
+          next[tab.id] = {
+            tabId: tab.id,
+            audible,
+            playing,
+            title: String(info?.title || '').slice(0, 160),
+            artist: String(info?.artist || '').slice(0, 160),
+            pageTitle: String(info?.pageTitle || tab.title || '').slice(0, 300),
+          };
+        }
+        if (cancelled) return;
+        if (JSON.stringify(mediaStateRef.current) !== JSON.stringify(next)) {
+          setMediaState(next);
+        }
+      } finally {
+        mediaPollingRef.current = false;
+      }
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), 3000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [loaded]);
+
+  useEffect(() => {
+    if (!loaded || !data?.settings.autoNowPlaying || audioTabs.length === 0) return;
+    const current = dataRef.current;
+    if (!current) return;
+    const pick =
+      audioTabs.find((item) => item.tabId === current.activeTabId) || audioTabs[0];
+    if (!pick) return;
+    const title = pick.title.trim().slice(0, 140);
+    const artist = pick.artist.trim().slice(0, 140);
+    if (!title && !artist) return;
+    if (title === current.studio.nowPlaying.title && artist === current.studio.nowPlaying.artist) {
+      return;
+    }
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            studio: {
+              ...prev.studio,
+              nowPlaying: { ...prev.studio.nowPlaying, title, artist },
+            },
+          }
+        : prev,
+    );
+  }, [audioTabs, data?.activeTabId, data?.settings.autoNowPlaying, loaded]);
+
+  useEffect(() => {
     if (!popover) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -1708,10 +2154,25 @@ export default function App() {
     pushAction({
       id: 'action-toggle-chat',
       label: 'Toggle chat dock',
-      detail: 'Docked Twitch chat',
+      detail: 'Multi-service chat dock',
       shortcut: `${mod}${shift}K`,
       icon: <MessageSquare size={15} />,
       run: toggleChat,
+    });
+    pushAction({
+      id: 'action-toggle-desk',
+      label: 'Creator desk',
+      detail: 'Notes and saved tab sets',
+      shortcut: `${mod}${shift}D`,
+      icon: <NotebookPen size={15} />,
+      run: toggleDesk,
+    });
+    pushAction({
+      id: 'action-auto-now-playing',
+      label: data.settings.autoNowPlaying ? 'Turn off auto now playing' : 'Turn on auto now playing',
+      detail: 'Sync Studio with media playing in your tabs',
+      icon: <Music2 size={15} />,
+      run: () => updateSettings({ autoNowPlaying: !data.settings.autoNowPlaying }),
     });
     pushAction({
       id: 'action-open-stage',
@@ -1822,6 +2283,14 @@ export default function App() {
         run: () => void togglePictureInPicture(),
       });
       pushAction({
+        id: 'action-capture',
+        label: 'Capture page screenshot',
+        detail: 'Save a PNG and copy it',
+        shortcut: `${mod}${shift}E`,
+        icon: <Camera size={15} />,
+        run: () => void capturePageScreenshot(),
+      });
+      pushAction({
         id: 'action-reload',
         label: 'Reload page',
         detail: 'Refresh the current tab',
@@ -1861,6 +2330,22 @@ export default function App() {
           />
         ),
         run: () => activateTab(tab.id),
+      });
+    }
+
+    for (const workspace of data.workspaces) {
+      if (workspace.id === data.activeWorkspaceId) continue;
+      commandItems.push({
+        id: `workspace-${workspace.id}`,
+        group: 'Workspaces',
+        label: workspace.name,
+        detail: `${workspace.tabs.length} ${workspace.tabs.length === 1 ? 'page' : 'pages'}`,
+        keywords: 'workspace tab set',
+        icon: <LayoutGrid size={15} />,
+        run: () => {
+          const result = openWorkspace(workspace.id);
+          if (!result.ok && result.error) showToast(result.error);
+        },
       });
     }
 
@@ -1961,6 +2446,16 @@ export default function App() {
           />
           <div className="menu-sep" />
           <MenuButton
+            icon={Camera}
+            label="Capture page"
+            shortcut={`${mod}${shift}E`}
+            disabled={activeTab.kind !== 'web'}
+            onClick={() => {
+              setPopover(null);
+              void capturePageScreenshot();
+            }}
+          />
+          <MenuButton
             icon={MonitorUp}
             label="Open Stage window"
             shortcut={`${mod}${shift}S`}
@@ -1985,6 +2480,15 @@ export default function App() {
             onClick={() => {
               setPopover(null);
               toggleChat();
+            }}
+          />
+          <MenuButton
+            icon={NotebookPen}
+            label="Creator desk"
+            shortcut={`${mod}${shift}D`}
+            onClick={() => {
+              setPopover(null);
+              toggleDesk();
             }}
           />
           <MenuButton
@@ -2235,6 +2739,7 @@ export default function App() {
         tabs={data.tabs}
         activeTabId={activeId}
         splitTabId={splitTab?.id || null}
+        audibleTabIds={audibleTabIds}
         live={data.studio.live}
         onSelectTab={activateTab}
         onCloseTab={closeTab}
@@ -2263,6 +2768,7 @@ export default function App() {
         shieldStats={shieldStats}
         studioOpen={sidebarView === 'studio'}
         chatOpen={sidebarView === 'chat'}
+        deskOpen={sidebarView === 'desk'}
         splitOpen={Boolean(splitTab)}
         focusRequest={addressFocusRequest}
         onBack={goBack}
@@ -2274,10 +2780,12 @@ export default function App() {
         onToggleBookmark={toggleBookmark}
         onOpenShield={() => togglePopoverAt('shield')}
         onTogglePictureInPicture={() => void togglePictureInPicture()}
+        onCapturePage={() => void capturePageScreenshot()}
         onOpenSplit={() => togglePopoverAt('split')}
         onOpenStage={() => void openStage()}
         onToggleChat={toggleChat}
         onToggleStudio={toggleStudio}
+        onToggleDesk={toggleDesk}
         onOpenMainMenu={() => togglePopoverAt('main')}
       />
 
@@ -2400,6 +2908,9 @@ export default function App() {
             onOpenUrl={(url) => addTab(url, true)}
             onOpenChatDock={() => setSidebarView('chat')}
             onOpenAccounts={() => openSettings('accounts')}
+            audioTabs={audioTabs}
+            onActivateTab={activateTab}
+            onToggleTabMute={toggleMuteTab}
             recentAlerts={recentAlerts}
             onClearRecentAlerts={clearRecentAlerts}
             onCopy={(text, message) => void copyText(text, message)}
@@ -2415,6 +2926,24 @@ export default function App() {
             onClose={() => setSidebarView(null)}
             onOpenUrl={(url) => addTab(url, true)}
             onOpenAccounts={() => openSettings('accounts')}
+          />
+        )}
+
+        {sidebarView === 'desk' && (
+          <DeskPanel
+            notes={data.notes}
+            onNotesChange={updateNotes}
+            workspaces={data.workspaces}
+            activeWorkspaceId={data.activeWorkspaceId}
+            activeTab={activeTab}
+            currentTabCount={data.tabs.filter((tab) => tab.kind === 'web').length}
+            onClose={() => setSidebarView(null)}
+            onCaptureSelection={readActiveSelection}
+            onSaveWorkspace={saveWorkspace}
+            onOpenWorkspace={openWorkspace}
+            onUpdateWorkspace={updateWorkspace}
+            onDeleteWorkspace={deleteWorkspace}
+            onCopy={(text, message) => void copyText(text, message)}
           />
         )}
       </div>

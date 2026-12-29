@@ -30,6 +30,8 @@ contextBridge.exposeInMainWorld('pixel', {
   openStage: (url) => ipcRenderer.invoke('stage:open', url),
   togglePictureInPicture: (webContentsId) =>
     ipcRenderer.invoke('browser:picture-in-picture', webContentsId),
+  capturePage: (webContentsId, title) =>
+    ipcRenderer.invoke('browser:capture-page', webContentsId, title),
 
   getDownloads: () => ipcRenderer.invoke('downloads:list'),
   openDownload: (id) => ipcRenderer.invoke('downloads:open', id),

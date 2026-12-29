@@ -1,12 +1,14 @@
 import {
   ArrowLeft,
   ArrowRight,
+  Camera,
   Clapperboard,
   Columns2,
   Ellipsis,
   House,
   MessageSquare,
   MonitorUp,
+  NotebookPen,
   PictureInPicture2,
   RotateCw,
   X,
@@ -23,6 +25,7 @@ interface ToolbarProps {
   shieldStats: ShieldStats;
   studioOpen: boolean;
   chatOpen: boolean;
+  deskOpen: boolean;
   splitOpen: boolean;
   focusRequest: number;
   onBack: () => void;
@@ -34,10 +37,12 @@ interface ToolbarProps {
   onToggleBookmark: () => void;
   onOpenShield: () => void;
   onTogglePictureInPicture: () => void;
+  onCapturePage: () => void;
   onOpenSplit: () => void;
   onOpenStage: () => void;
   onToggleChat: () => void;
   onToggleStudio: () => void;
+  onToggleDesk: () => void;
   onOpenMainMenu: () => void;
 }
 
@@ -50,6 +55,7 @@ export function Toolbar({
   shieldStats,
   studioOpen,
   chatOpen,
+  deskOpen,
   splitOpen,
   focusRequest,
   onBack,
@@ -61,10 +67,12 @@ export function Toolbar({
   onToggleBookmark,
   onOpenShield,
   onTogglePictureInPicture,
+  onCapturePage,
   onOpenSplit,
   onOpenStage,
   onToggleChat,
   onToggleStudio,
+  onToggleDesk,
   onOpenMainMenu,
 }: ToolbarProps) {
   const canGoBack = activeTab.kind === 'web' && Boolean(activeTab.canGoBack);
@@ -136,6 +144,16 @@ export function Toolbar({
         <button
           type="button"
           className="icon-button"
+          onClick={onCapturePage}
+          disabled={!isWeb}
+          title={`Capture page (${mod}${shift}E)`}
+          aria-label="Capture page"
+        >
+          <Camera size={18} />
+        </button>
+        <button
+          type="button"
+          className="icon-button"
           onClick={onTogglePictureInPicture}
           disabled={!isWeb}
           title="Picture in picture"
@@ -182,6 +200,15 @@ export function Toolbar({
         >
           <Clapperboard size={17} />
           <span>Studio</span>
+        </button>
+        <button
+          type="button"
+          className={`icon-button desk-button ${deskOpen ? 'is-active' : ''}`}
+          onClick={onToggleDesk}
+          title={`Creator desk (${mod}${shift}D)`}
+          aria-label="Toggle creator desk"
+        >
+          <NotebookPen size={18} />
         </button>
         <button
           type="button"

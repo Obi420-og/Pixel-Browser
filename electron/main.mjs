@@ -6,6 +6,7 @@ import {
   shell,
   ipcMain,
   clipboard,
+  ClipboardItem,
   dialog,
   nativeTheme,
   desktopCapturer,
@@ -1370,6 +1371,8 @@ function sendMenuAction(action) {
     'open-split',
     'toggle-studio',
     'toggle-chat',
+    'toggle-desk',
+    'capture-page',
     'open-command-palette',
     'check-for-updates',
   ]);
@@ -1424,6 +1427,11 @@ function buildMenu() {
         click: () => sendMenuAction('reopen-tab'),
       },
       { type: 'separator' },
+      {
+        label: 'Capture Page',
+        accelerator: 'CmdOrCtrl+Shift+E',
+        click: () => sendMenuAction('capture-page'),
+      },
       {
         label: 'Open Stage Window',
         accelerator: 'CmdOrCtrl+Shift+S',
@@ -1508,6 +1516,11 @@ function buildMenu() {
         label: 'Toggle Chat Dock',
         accelerator: 'CmdOrCtrl+Shift+K',
         click: () => sendMenuAction('toggle-chat'),
+      },
+      {
+        label: 'Creator Desk',
+        accelerator: 'CmdOrCtrl+Shift+D',
+        click: () => sendMenuAction('toggle-desk'),
       },
       { type: 'separator' },
       {
@@ -1728,6 +1741,82 @@ function setupIpc() {
       return { ok: false, error: lastError };
     } catch (error) {
       return { ok: false, error: error?.message || 'Picture-in-picture could not start.' };
+    }
+  });
+
+  ipcMain.handle('browser:capture-page', async (_event, contentsId, title) => {
+    const guest = Number.isInteger(contentsId) ? webContents.fromId(contentsId) : null;
+    if (!guest || guest.isDestroyed()) {
+      return { ok: false, error: 'No page is ready to capture.' };
+    }
+    try {
+      const image = await guest.capturePage();
+      if (!image || image.isEmpty()) {
+        return { ok: false, error: 'The page could not be captured.' };
+      }
+      const candidates = [];
+      for (const [name, label] of [
+        ['pictures', 'Pictures'],
+        ['downloads', 'Downloads'],
+        ['userData', 'Pixel data'],
+      ]) {
+        try {
+          const folder = app.getPath(name);
+          if (folder) candidates.push({ folder, label });
+        } catch {
+          // Skip an unavailable folder.
+        }
+      }
+      let directory = '';
+      let location = '';
+      for (const candidate of candidates) {
+        try {
+          const target = path.join(candidate.folder, 'Pixel Captures');
+          fs.mkdirSync(target, { recursive: true });
+          directory = target;
+          location = candidate.label;
+          break;
+        } catch {
+          // Try the next writable location.
+        }
+      }
+      if (!directory) {
+        return { ok: false, error: 'No writable folder was available for the screenshot.' };
+      }
+      const stamp = new Date()
+        .toISOString()
+        .replace(/[:.]/g, '-')
+        .replace('T', ' ')
+        .replace('Z', '');
+      const safeTitle =
+        String(title || 'page')
+          .replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 80) || 'page';
+      let fileName = `Pixel Capture - ${safeTitle} - ${stamp}.png`;
+      let filePath = path.join(directory, fileName);
+      let suffix = 2;
+      while (fs.existsSync(filePath)) {
+        fileName = `Pixel Capture - ${safeTitle} - ${stamp} (${suffix}).png`;
+        filePath = path.join(directory, fileName);
+        suffix += 1;
+      }
+      fs.writeFileSync(filePath, image.toPNG());
+      let copied = false;
+      try {
+        await clipboard.write([
+          new ClipboardItem({
+            'image/png': new Blob([image.toPNG()], { type: 'image/png' }),
+          }),
+        ]);
+        copied = true;
+      } catch {
+        // Saving the file is the important part.
+      }
+      return { ok: true, filePath, fileName, directory, location, copied };
+    } catch (error) {
+      return { ok: false, error: error?.message || 'The page could not be captured.' };
     }
   });
 

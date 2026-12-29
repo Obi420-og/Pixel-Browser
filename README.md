@@ -2,13 +2,21 @@
 
 **Browse like a creator.**
 
-Pixel is a free, open-source desktop browser built for people who stream. It is a real, everyday Chromium browser — tabs, search, history, bookmarks, downloads, split view — with a built-in stream studio, OBS-ready overlays, a clean capture window, a multi-service chat dock, picture-in-picture, and your streaming accounts signed in and remembered.
+Pixel is a free, open-source desktop browser built for people who stream. It is a real, everyday Chromium browser — tabs, search, history, bookmarks, downloads, split view — with a built-in stream studio, OBS-ready overlays, a clean capture window, a multi-service chat dock, picture-in-picture, page capture, a creator desk for notes and saved tab sets, and your streaming accounts signed in and remembered.
 
 No Pixel account. No telemetry. No paid tiers. Just MIT-licensed code and a very good time.
 
 ![Pixel new tab page](docs/screenshots/new-tab.png)
 
-## What's new in 0.4.0
+## What's new in 0.5.0
+
+- **Creator desk — Notes.** A new Desk panel keeps multiple notes beside your pages. Notes autosave locally, **Page link** appends the active page as a Markdown link, and **Capture selection** quotes highlighted page text into the current note.
+- **Creator desk — Workspaces.** Save the tabs you have open as named workspaces and jump between setups. Pixel saves the current tabs back to the active workspace before switching and keeps a "Previous session" snapshot when no workspace is active.
+- **Page Capture.** A new camera button, File menu item and command palette action save a PNG of the visible page to Pictures/Pixel Captures (with Downloads and Pixel data fallbacks) and copy it to the clipboard.
+- **Auto Now Playing.** Turn it on in Studio and Pixel follows the media session of the tab that is playing audio, filling Track and Artist in Studio and on the OBS overlay.
+- **Active audio deck.** Studio lists every tab that is playing audio with its title and artist. Click a row to switch to that tab, mute or unmute it, and see a speaker indicator on the tab strip.
+
+### From 0.4.0
 
 - **Multi-chat dock.** Add Twitch, Kick and YouTube chats to the dock and stack up to four at once. Each chat has its own reload, open-in-tab and remove controls; YouTube takes a live video URL or 11-character video ID, while Twitch and Kick take channel names.
 - **Picture-in-picture.** Float the video on the current page from the new toolbar button or the command palette. It also finds video players inside frames, and the same action closes the floating player.
@@ -34,11 +42,13 @@ Three big updates and automatic updates arrived in 0.2.0:
 
 Most streamers juggle a browser, a chat window, a timer site, an alert tester and a capture window that accidentally shows their tabs on stream. Pixel puts the boring parts in one place:
 
-- **A browser you can live in** — tabs, split view, session restore, find in page, downloads, history, bookmarks and address-bar suggestions.
+- **A browser you can live in** — tabs, split view, session restore, find in page, page capture, downloads, history, bookmarks and address-bar suggestions.
 - **Studio** — a stream timer, follower goal, now playing card, alert sounds/queue/presets and OBS browser-source URLs, all in one sidebar.
 - **Accounts & sign-ins** — a local sign-in hub for the platforms you actually use. Sessions are stored in Pixel's profile and persist across restarts.
 - **Chat dock** — keep Twitch, Kick and YouTube chats beside your tabs, up to four at once. Reading generally works without an account; sign in once to send messages and Pixel remembers you.
 - **Picture-in-picture** — float a playing video from the toolbar or command palette, including players inside frames.
+- **Creator desk** — a notes pad and saved tab workspaces to plan a stream and rebuild your setup in one click.
+- **Media tools** — automatic now playing and an active audio deck that lists, switches to and mutes tabs that are making sound.
 - **Make it yours** — choose a custom accent colour and turn on Compact UI for a shorter tab bar and a slimmer toolbar.
 - **Command palette** — search tabs, history, bookmarks and actions from one keyboard-driven bar.
 - **Stage** — pops the active page into a frameless, OBS-friendly window titled `Pixel Stage`. Capture it in OBS and show *only* the page, never your browser tabs.
@@ -76,6 +86,20 @@ Keep Twitch, Kick and YouTube chats together in the dock, with up to four chats 
 Choose a preset accent or your own colour, and turn on Compact UI for a shorter tab bar and toolbar.
 
 ![Pixel appearance settings](docs/screenshots/appearance.png)
+
+### Creator desk
+
+A notebook and saved tab workspaces beside the page.
+
+![Pixel Creator Desk notes](docs/screenshots/desk-notes.png)
+
+![Pixel Creator Desk workspaces](docs/screenshots/desk-workspaces.png)
+
+### Auto now playing and audio
+
+Studio follows the media session of the tab that is playing audio, and lists every audio tab with a quick mute.
+
+![Pixel Studio now playing and active audio](docs/screenshots/audio.png)
 
 ### Command palette
 
@@ -129,7 +153,7 @@ pnpm dist:linux  # AppImage + tar.gz
 
 Packaged apps land in `release/`. `pnpm dist` builds for the current OS. Update metadata (`latest.yml`, `latest-mac.yml`, `latest-linux.yml`) is generated alongside the installers.
 
-Push a tag such as `v0.4.0` to run the [release workflow](.github/workflows/release.yml). It builds all three platforms on GitHub Actions and publishes the installers and update metadata to a GitHub Release. The release job is what feeds Electron's updater.
+Push a tag such as `v0.5.0` to run the [release workflow](.github/workflows/release.yml). It builds all three platforms on GitHub Actions and publishes the installers and update metadata to a GitHub Release. The release job is what feeds Electron's updater.
 
 > **Widevine/Netflix signing:** Mac and Windows release builds are VMP-signed through castLabs' free EVS service. Create the account with `python3 -m castlabs_evs.account signup` (email verification required), then add the repository Actions secrets `EVS_ACCOUNT_NAME` and `EVS_PASSWD`. Tagged builds fail without them by design; non-tag builds skip VMP signing. The workflow verifies the signature after signing. Linux Widevine does not use VMP.
 
@@ -143,8 +167,10 @@ Push a tag such as `v0.4.0` to run the [release workflow](.github/workflows/rele
 - **Open tabs** with the plus button, `Ctrl/⌘ T`, or the address-bar context. Middle-click a link to open it in a background tab. Drag tabs to reorder them; right-click one to pin, mute, duplicate or split it.
 - **Split view** shows the focused page on the left and a second tab on the right. Swap or close it from the banner above the pages.
 - **Stage** opens the active page in a clean window. Press `F11` for full screen; `Esc` leaves full screen.
-- **Studio** opens from the toolbar. Going live starts the overlay timer; the title bar shows a live pill while it runs.
+- **Studio** opens from the toolbar. Going live starts the overlay timer; the title bar shows a live pill while it runs. Now Playing can follow the tab that's playing audio, and Active audio shows and mutes tabs making sound.
 - **Chat** opens the multi-service chat dock from the toolbar or Studio. Use the right-side Chat button again to close it.
+- **Creator desk** opens from the notebook button, the menu or `Ctrl/⌘ ⇧ D`. It holds Notes and Workspaces.
+- **Capture page** saves and copies the visible page from the toolbar camera, the menu or `Ctrl/⌘ ⇧ E`.
 - **Picture in picture** floats the video on the current page. Use the toolbar button or the command palette action; the same action closes the floating player.
 - **Accounts** is on the new-tab quick links and in Settings. Manage every service from there.
 - **Command palette** opens from the menu or with `Ctrl/⌘ K`.
@@ -174,6 +200,25 @@ Each chat has its own reload, open-in-tab and remove buttons, and the dock heade
 
 The dock panel and Studio share the right sidebar; opening one replaces the other rather than squeezing both onto the screen.
 
+### Creator desk
+
+Open the **Desk** from the notebook button or `Ctrl/⌘ ⇧ D`. It has two tabs:
+
+- **Notes** — create and switch between notes that save locally as you type. **Page link** appends the active page as a Markdown link. Select text on a page and click **Capture selection** to quote it into the current note; selection capture reads the active page's main frame, so text inside embedded frames may not be included. **Copy** puts the note title and body on your clipboard.
+- **Workspaces** — save the current tabs under a name, then use **Open** to replace the window's tabs with that setup. Pixel saves the current tabs back into the active workspace before switching; if no workspace is active, it keeps a **Previous session** snapshot first. **Update tabs** saves the current tabs into the active workspace.
+
+Workspaces are also available in the command palette. The Creator Desk shares the right sidebar with Studio and Chat, and opening one replaces the others.
+
+### Page capture
+
+Click the camera icon, choose **Capture page** from the File menu, or run **Capture page screenshot** in the command palette (`Ctrl/⌘ ⇧ E`). Pixel saves a PNG of the visible page to **Pictures → Pixel Captures**, or falls back to Downloads and then Pixel's data folder if that location isn't writable, and copies the image to the clipboard. It captures the viewport, not the full scrollable page; protected video can appear black.
+
+### Auto now playing and the audio deck
+
+In **Studio → Now playing**, turn on **Auto now playing**. Pixel reads the media session of the tab that's playing audio and fills Track and Artist, leaving the text fields locked until you switch auto off. The OBS now-playing overlay follows the same state.
+
+**Studio → Active audio** lists the tabs that are playing audio, including tabs muted in Pixel while they keep playing, with the current track/page title and artist. Click a row to switch to that tab, or use its speaker button to mute or unmute it. Audible tabs also show a small speaker in the tab strip. Sites that don't expose media-session metadata still appear in Active audio, but the track name may fall back to the page title.
+
 ### Picture-in-picture
 
 The toolbar's picture-in-picture button floats the video on the current page, including video players inside frames. You can also run **Picture in picture** from the command palette. The same action closes the floating player. Sites that disable picture-in-picture cannot be floated.
@@ -188,7 +233,7 @@ Press `Ctrl/⌘ K` or choose **Command palette** from the menu.
 
 Start typing to filter open tabs, actions, history and bookmarks. You can also type a URL or search phrase; the last result opens the address or searches with your chosen engine. Use `↑`/`↓` to move, `↵` to run, `Esc` to dismiss, and `Tab`/`Shift Tab` to cycle. Closing the palette with `Esc` returns focus to the page (or the new-tab search when a new tab is focused).
 
-Actions include the Studio, chat dock, Stage, picture-in-picture, Accounts, history, bookmarks, downloads, split view, settings, update checks and tab tools. History and bookmark results open in a new tab.
+Actions include the Studio, chat dock, Creator desk, Stage, picture-in-picture, page capture, auto now playing, Accounts, history, bookmarks, downloads, split view, settings, update checks and tab tools. Saved workspaces appear as their own group. History and bookmark results open in a new tab.
 
 ### Alert Studio 2.0
 
@@ -238,6 +283,8 @@ curl -X POST http://127.0.0.1:4780/api/alert \
 | Focus address bar            | `⌘ L`             | `Ctrl L`              |
 | Command palette              | `⌘ K`             | `Ctrl K`              |
 | Toggle chat dock             | `⌘ ⇧ K`           | `Ctrl Shift K`        |
+| Creator desk                 | `⌘ ⇧ D`           | `Ctrl Shift D`        |
+| Capture page                 | `⌘ ⇧ E`           | `Ctrl Shift E`        |
 | Close tab                    | `⌘ W`             | `Ctrl W`              |
 | Reopen closed tab            | `⌘ ⇧ T`           | `Ctrl Shift T`        |
 | Reload / force reload        | `⌘ R` / `⌘ ⇧ R`   | `Ctrl R` / `Ctrl Shift R` |
@@ -267,6 +314,7 @@ Pixel is local-first.
   - Windows: `%APPDATA%/Pixel/pixel-state.json`
   - Linux: `~/.config/Pixel/pixel-state.json`
 - **Sessions and sign-ins** live in the same user data folder under Electron's persistent `persist:pixel` session. Cookie changes are flushed after sign-in activity and on quit. Sign out of all sites from **Settings → Accounts**; conversely, **Settings → Privacy → Clear data** removes cookies, site data, cache, history and the downloads list, while keeping downloaded files on disk.
+- **Page captures** stay on this computer. They are written to Pictures/Pixel Captures (or the fallback location) and copied to your clipboard; Pixel does not upload them.
 - **Privacy Shield** downloads public ads/tracking filter lists on first run and caches the resulting engine locally. It then filters requests on this machine.
 - **Permissions** — camera, microphone, geolocation, notifications, clipboard reads and similar requests show a native site prompt. Screen sharing always opens Pixel's picker. Permission choices reset when you quit Pixel.
 - **Updates** — Pixel asks GitHub Releases for the latest release at launch and every six hours. It sends no usage analytics, crash reports or account identifiers. The update check can also be triggered manually from **Settings → About → Updates** or the menu.
@@ -287,7 +335,7 @@ electron/             Electron main process, preloads and browser session
   webview-preload.cjs Middle-click → new tab
 src/                  React + TypeScript browser UI
   App.tsx             Browser state, tabs, split view, menus, Studio wiring
-  components/         New tab, toolbar, tabs, Studio, Chat dock, Accounts, Command palette, Settings, library, updates
+  components/         New tab, toolbar, tabs, Studio, Creator Desk, Chat dock, Accounts, Command palette, Settings, library, updates
   lib/                Navigation, formatting, update/alert helpers and account definitions
   styles.css          Midnight theme and responsive UI
 scripts/              Dev launcher, production launcher and icon generator
@@ -315,7 +363,7 @@ Under the hood:
 
 ## Current limits
 
-Pixel is a focused v0.4.0 release, not a Chromium replacement. A few honest notes:
+Pixel is a focused v0.5.0 release, not a Chromium replacement. A few honest notes:
 
 - **No extensions or Chrome Web Store support.**
 - **No built-in password manager or cross-device sync.** Accounts are service sessions stored locally; there is no Pixel cloud account.
@@ -323,14 +371,17 @@ Pixel is a focused v0.4.0 release, not a Chromium replacement. A few honest note
 - **Sites still own browser compatibility.** Google auth, Facebook sign-in and Netflix use Electron's embedded/native identity; other sites get a Chrome-shaped identity. These platforms use private risk checks, so a site can still reject Pixel or ask for another browser. Sessions that a service stamps with an expiry do persist locally; purely session-scoped cookies follow the site's own rules.
 - **The chat dock holds up to four chats.** Twitch and Kick accept channel names; YouTube needs a live video URL or ID with chat enabled. Each chat loads the service's own page, so its login and consent rules still apply.
 - **Picture-in-picture depends on the site.** Players that disable it, or hide video somewhere Pixel cannot reach, cannot be floated.
-- **Now playing and alerts are still local.** Now playing is manual. Alerts can be triggered from Studio or the local API and now queue, sound and show a recent feed, but Pixel is not subscribed to Twitch/YouTube/Kick platform events.
+- **Now playing and alerts are still local.** Auto now playing uses each site's Media Session metadata from tabs in Pixel; sites that don't publish it may fall back to the page title, and there is no Spotify/YouTube API connector. Alerts can be triggered from Studio or the local API and now queue, sound and show a recent feed, but Pixel is not subscribed to Twitch/YouTube/Kick platform events.
+- **The Creator Desk is local, not a cloud workspace.** Notes and workspaces live in Pixel's local state. Workspaces restore saved URLs, pinned/muted state, the active tab and split view, but pages reload; in-page forms and scroll positions are not preserved. Limits: 100 notes and 40 workspaces, with up to 60 saved pages per workspace.
+- **Page capture is the visible viewport.** It saves the visible area, may render protected video as black, and uses Pictures, Downloads or Pixel's data folder depending on which is writable.
+- **The audio deck only sees media in tabs Pixel can hear.** Tabs that are playing audio appear with a quick mute; system-wide audio and sites that deliberately hide media from the page are outside its view.
 - **macOS automatic updates need signing.** Current Mac test builds are ad-hoc signed, not notarized, and use a direct DMG download with manual drag-install. Windows NSIS installers and Linux AppImages are set up for in-app updates. Portable ZIP/tar.gz builds are manual.
 - **System audio capture** while screen sharing is only available through Electron's Windows loopback path. Video screen-sharing works on all three platforms; on macOS/Linux the shared stream is video-only.
 - **Builds are unsigned/not notarized** by default. Gatekeeper and SmartScreen will complain until you sign them.
 - **Overlays and Stage need Pixel running.** The overlay server is part of the app, not a cloud service.
 - **Single browser window.** Tabs and split view live in one window.
 
-If you want to take it further, the natural next steps are platform event alerts, a real now-playing connector, extension support via Electron's Chrome extension APIs, more theme options, and signed/notarized Mac releases that enable fully automatic macOS updates.
+If you want to take it further, the natural next steps are platform event alerts, extension support via Electron's Chrome extension APIs, more theme options, full-page capture, and signed/notarized Mac releases that enable fully automatic macOS updates.
 
 ## Credits
 
